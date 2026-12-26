@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#2D3A47">
+  <link rel="manifest" href="manifest.json">
+  <title>C.i.w.S</title>
+  <style>
+    :root {
+      --cream: #FFF7E6;
+      --petal: #F7C8D3;
+      --rosewood: #B46A72;
+      --sage: #A8B58A;
+      --sky: #A9B7C6;
+      --midnight: #2D3A47;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: var(--midnight);
+      background: linear-gradient(135deg, var(--cream), var(--petal), var(--sky), var(--sage));
+      background-size: 300% 300%;
+      animation: flow 14s ease infinite;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    @keyframes flow {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      min-height: 540px;
+      background: rgba(255, 247, 230, 0.82);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(45, 58, 71, 0.14);
+      border-radius: 28px;
+      padding: 26px 20px;
+      box-shadow: 0 18px 40px rgba(45, 58, 71, 0.14);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    h1 { margin: 0 0 4px; font-size: 32px; letter-spacing: 0.04em; }
+    .subtitle { margin: 0 0 16px; font-size: 13px; opacity: 0.8; }
+    #log {
+      width: 100%;
+      padding: 15px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.72);
+      min-height: 112px;
+      text-align: left;
+      white-space: pre-line;
+      line-height: 1.48;
+      font-size: 15px;
+    }
+    .input-row {
+      width: 100%;
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    #cmdInput {
+      flex: 1;
+      border: 1px solid rgba(45, 58, 71, 0.22);
+      border-radius: 14px;
+      padding: 11px 13px;
+      font-size: 14px;
+      background: rgba(255, 255, 255, 0.88);
+      color: var(--midnight);
+      outline: none;
+    }
+    #sendBtn {
+      border: none;
+      border-radius: 14px;
+      padding: 0 16px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--cream);
+      background: var(--rosewood);
+      cursor: pointer;
+    }
+    .btn-wrap {
+      margin-top: auto;
+      padding-top: 24px;
+      padding-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    button#talkBtn {
+      width: 118px;
+      height: 118px;
+      border: 3px solid rgba(169, 183, 198, 0.55);
+      border-radius: 50%;
+      color: var(--cream);
+      background: var(--midnight);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      box-shadow: 0 12px 26px rgba(45, 58, 71, 0.28);
+      transition: transform 0.12s ease, box-shadow 0.2s ease;
+    }
+    button#talkBtn.listening {
+      background: var(--rosewood);
+      box-shadow: 0 0 0 10px rgba(180, 106, 114, 0.22);
+    }
+    button#talkBtn:active { transform: scale(0.95); }
+    .btn-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+    .hint { font-size: 12px; opacity: 0.72; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>C.i.w.S</h1>
+    <div class="subtitle">Протокол интерфейса · 2026</div>
+    <div id="log">C.i.w.S: На связи C.i.w.S, чем могу помочь, мисс?</div>
+
+    <div class="input-row">
+      <input id="cmdInput" type="text" placeholder="Команда текстом, мисс...">
+      <button id="sendBtn" type="button">Ок</button>
+    </div>
+
+    <div class="btn-wrap">
+      <button id="talkBtn" type="button" aria-label="Голос">
+        <svg width="32" height="42" viewBox="0 0 34 44" fill="none" aria-hidden="true">
+          <polygon points="17,2 32,22 17,28 2,22" fill="#FFF7E6" fill-opacity="0.95"/>
+          <polygon points="17,28 32,22 17,42 2,22" fill="#A9B7C6" fill-opacity="0.9"/>
+        </svg>
+        <span class="btn-label" id="btnLabel">Старт</span>
+      </button>
+      <div class="hint">Для голоса нужен HTTPS (например, GitHub Pages)</div>
+    </div>
+  </div>
+
+  <script>
+    const btn = document.getElementById('talkBtn');
+    const btnLabel = document.getElementById('btnLabel');
+    const log = document.getElementById('log');
+    const cmdInput = document.getElementById('cmdInput');
+    const sendBtn = document.getElementById('sendBtn');
+
+    function getAddress() {
+      return Math.random() < 0.8 ? 'мисс' : 'мэм';
+    }
+
+    function speak(text) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const msg = new SpeechSynthesisUtterance(text);
+      msg.lang = 'ru-RU';
+      window.speechSynthesis.speak(msg);
+    }
+
+    function handleCommand(userText) {
+      const clean = userText.trim();
+      if (!clean) return;
+      const lower = clean.toLowerCase();
+      const address = getAddress();
+
+      let reply = `Принято, ${address}. Запрос: «${clean}». Модуль живого ИИ пока не подключён.`;
+      if (lower.includes('привет') || lower.includes('здравствуй')) {
+        reply = 'На связи C.i.w.S, чем могу помочь, мисс?';
+      } else if (lower.includes('кто ты') || lower.includes('что ты')) {
+        reply = 'Я C.i.w.S — Celine inspired with Spider-Man. Программный ассистент, созданный Селин в 2026 году при поддержке сервисов Google и Google Gemini.';
+      } else if (lower.includes('время') || lower.includes('час')) {
+        const now = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        reply = `Проверяю, ${address}. Сейчас ${now}.`;
+      } else if (lower.includes('устал') || lower.includes('устала') || lower.includes('грустн')) {
+        reply = `Зафиксировано, ${address}. Рекомендую короткий перерыв или список из двух приоритетных шагов.`;
+      }
+
+      log.textContent = `Вы: ${clean}\n\nC.i.w.S: ${reply}`;
+      speak(reply);
+    }
+
+    sendBtn.addEventListener('click', () => {
+      handleCommand(cmdInput.value);
+      cmdInput.value = '';
+    });
+    cmdInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        handleCommand(cmdInput.value);
+        cmdInput.value = '';
+      }
+    });
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let isListening = false;
+
+    function resetBtn() {
+      isListening = false;
+      btn.classList.remove('listening');
+      btnLabel.textContent = 'Старт';
+    }
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'ru-RU';
+      recognition.interimResults = false;
+
+      recognition.onstart = () => {
+        isListening = true;
+        btn.classList.add('listening');
+        btnLabel.textContent = 'Стоп';
+        log.textContent = 'C.i.w.S: Слушаю...';
+      };
+
+      recognition.onresult = (event) => {
+        const text = event.results[0][0].transcript;
+        handleCommand(text);
+      };
+
+      recognition.onerror = (event) => {
+        resetBtn();
+        log.textContent = `C.i.w.S: Голос недоступен (${event.error}). Используйте поле ввода ниже или откройте по HTTPS.`;
+      };
+
+      recognition.onend = () => {
+        resetBtn();
+      };
+    }
+
+    btn.addEventListener('click', () => {
+      if (!recognition) {
+        log.textContent = 'C.i.w.S: В этом окне нет распознавания речи. Используйте поле ввода ниже.';
+        return;
+      }
+      if (isListening) {
+        recognition.stop();
+        resetBtn();
+      } else {
+        try {
+          recognition.start();
+        } catch (err) {
+          resetBtn();
+          log.textContent = 'C.i.w.S: Перезапустите ввод ещё раз.';
+        }
+      }
+    });
+  </script>
+</body>
+</html>
