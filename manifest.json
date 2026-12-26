@@ -1,11 +1,11 @@
 {
-  "name": "C.i.w.S",
-  "short_name": "C.i.w.S",
+  "name": "C.E.L.I.S.",
+  "short_name": "CELIS",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#FFF7E6",
-  "theme_color": "#2D3A47",
+  "background_color": "#EFE8CA",
+  "theme_color": "#739337",
   "icons": [
     {
       "src": "./icon-192.png",
