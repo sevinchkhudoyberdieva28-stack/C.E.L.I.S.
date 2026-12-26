@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#2D3A47">
+  <meta name="theme-color" content="#FFF7E6">
   <link rel="manifest" href="manifest.json">
-  <title>C.i.w.S</title>
+  <title>C.E.L.I.S.</title>
   <style>
     :root {
       --cream: #FFF7E6;
@@ -16,46 +16,95 @@
       --midnight: #2D3A47;
     }
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
+      width: 100%;
       min-height: 100vh;
       font-family: system-ui, -apple-system, sans-serif;
       color: var(--midnight);
-      background: linear-gradient(135deg, var(--cream), var(--petal), var(--sky), var(--sage));
-      background-size: 300% 300%;
-      animation: flow 14s ease infinite;
+      background: var(--cream);
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 18px;
+      overflow-x: hidden;
     }
-    @keyframes flow {
-      0% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
+
+    /* Полный HUD-фон по референсу */
+    .hud-bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
     }
+    .hud-stroke {
+      fill: none;
+      stroke: var(--rosewood);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      vector-effect: non-scaling-stroke;
+    }
+    .hud-fill { fill: var(--rosewood); }
+    .hud-soft { fill: rgba(180, 106, 114, 0.28); }
+    .hud-stroke-soft {
+      fill: none;
+      stroke: rgba(180, 106, 114, 0.45);
+      stroke-linecap: round;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .ring-cw {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: ringSpinCW 22s linear infinite;
+    }
+    .ring-ccw {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: ringSpinCCW 15s linear infinite;
+    }
+    .hud-bg.thinking .ring-cw { animation-duration: 5s; }
+    .hud-bg.thinking .ring-ccw { animation-duration: 3.5s; }
+
+    @keyframes ringSpinCW { to { transform: rotate(360deg); } }
+    @keyframes ringSpinCCW { to { transform: rotate(-360deg); } }
+
+    body.paused .ring-cw,
+    body.paused .ring-ccw {
+      animation-play-state: paused;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ring-cw, .ring-ccw { animation: none; }
+    }
+
+    /* Карточка из первого кода поверх HUD */
     .card {
+      position: relative;
+      z-index: 1;
       width: 100%;
       max-width: 440px;
       min-height: 540px;
-      background: rgba(255, 247, 230, 0.82);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(45, 58, 71, 0.14);
+      background: rgba(255, 247, 230, 0.84);
+      backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(180, 106, 114, 0.35);
       border-radius: 28px;
       padding: 26px 20px;
-      box-shadow: 0 18px 40px rgba(45, 58, 71, 0.14);
+      box-shadow: 0 18px 40px rgba(180, 106, 114, 0.14);
       display: flex;
       flex-direction: column;
       align-items: center;
       text-align: center;
     }
-    h1 { margin: 0 0 4px; font-size: 32px; letter-spacing: 0.04em; }
-    .subtitle { margin: 0 0 16px; font-size: 13px; opacity: 0.8; }
+    h1 { margin: 0 0 4px; font-size: 32px; letter-spacing: 0.12em; color: var(--rosewood); }
+    .subtitle { margin: 0 0 16px; font-size: 13px; color: var(--rosewood); opacity: 0.85; }
     #log {
       width: 100%;
       padding: 15px;
       border-radius: 18px;
-      background: rgba(255, 255, 255, 0.72);
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(180, 106, 114, 0.25);
       min-height: 112px;
       text-align: left;
       white-space: pre-line;
@@ -70,11 +119,11 @@
     }
     #cmdInput {
       flex: 1;
-      border: 1px solid rgba(45, 58, 71, 0.22);
+      border: 1px solid rgba(180, 106, 114, 0.42);
       border-radius: 14px;
       padding: 11px 13px;
       font-size: 14px;
-      background: rgba(255, 255, 255, 0.88);
+      background: rgba(255, 255, 255, 0.92);
       color: var(--midnight);
       outline: none;
     }
@@ -100,7 +149,7 @@
     button#talkBtn {
       width: 118px;
       height: 118px;
-      border: 3px solid rgba(169, 183, 198, 0.55);
+      border: 3px solid rgba(180, 106, 114, 0.45);
       border-radius: 50%;
       color: var(--cream);
       background: var(--midnight);
@@ -110,7 +159,7 @@
       align-items: center;
       justify-content: center;
       gap: 4px;
-      box-shadow: 0 12px 26px rgba(45, 58, 71, 0.28);
+      box-shadow: 0 12px 26px rgba(45, 58, 71, 0.24);
       transition: transform 0.12s ease, box-shadow 0.2s ease;
     }
     button#talkBtn.listening {
@@ -119,17 +168,122 @@
     }
     button#talkBtn:active { transform: scale(0.95); }
     .btn-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-    .hint { font-size: 12px; opacity: 0.72; }
+    .hint { font-size: 12px; opacity: 0.75; }
   </style>
 </head>
 <body>
+  <svg id="hudBg" class="hud-bg" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <!-- Рамка -->
+    <path d="M 24 45 L 55 18 H 1145 L 1176 45 V 630 L 1145 657 H 55 L 24 630 Z" class="hud-stroke" stroke-width="2.2" />
+
+    <!-- Верхний левый: столбцы -->
+    <g class="hud-fill" opacity="0.72">
+      <rect x="64" y="86" width="8" height="36" /><rect x="78" y="64" width="8" height="58" />
+      <rect x="92" y="96" width="8" height="26" /><rect x="106" y="54" width="8" height="68" />
+      <rect x="120" y="78" width="8" height="44" /><rect x="134" y="92" width="8" height="30" />
+      <rect x="148" y="58" width="8" height="64" /><rect x="162" y="82" width="8" height="40" />
+      <rect x="176" y="48" width="8" height="74" /><rect x="190" y="72" width="8" height="50" />
+      <rect x="204" y="94" width="8" height="28" /><rect x="218" y="62" width="8" height="60" />
+      <rect x="232" y="84" width="8" height="38" /><rect x="246" y="68" width="8" height="54" />
+      <rect x="260" y="90" width="8" height="32" /><rect x="274" y="76" width="8" height="46" />
+    </g>
+
+    <!-- 30% / 60% / 90% -->
+    <g class="hud-stroke" stroke-width="7">
+      <circle cx="96" cy="186" r="30" class="hud-stroke-soft" />
+      <path d="M 96 156 A 30 30 0 0 1 124 196" />
+      <circle cx="176" cy="186" r="30" class="hud-stroke-soft" />
+      <path d="M 176 156 A 30 30 0 1 1 154 208" />
+      <circle cx="256" cy="186" r="30" class="hud-stroke-soft" />
+      <path d="M 256 156 A 30 30 0 1 1 227 174" />
+    </g>
+    <g class="hud-fill" font-size="13" font-weight="700" text-anchor="middle" dominant-baseline="central">
+      <text x="96" y="186">30%</text>
+      <text x="176" y="186">60%</text>
+      <text x="256" y="186">90%</text>
+    </g>
+
+    <!-- Точечная матрица слева -->
+    <g class="hud-fill" opacity="0.55">
+      <rect x="64" y="246" width="7" height="7" /><rect x="78" y="246" width="7" height="7" />
+      <rect x="92" y="246" width="7" height="7" /><rect x="106" y="246" width="7" height="7" />
+      <rect x="120" y="246" width="7" height="7" /><rect x="134" y="246" width="7" height="7" />
+      <rect x="148" y="246" width="7" height="7" /><rect x="162" y="246" width="7" height="7" />
+      <rect x="64" y="262" width="7" height="7" /><rect x="78" y="262" width="7" height="7" />
+      <rect x="92" y="262" width="7" height="7" /><rect x="106" y="262" width="7" height="7" />
+      <rect x="120" y="262" width="7" height="7" /><rect x="134" y="262" width="7" height="7" />
+      <rect x="64" y="278" width="7" height="7" /><rect x="78" y="278" width="7" height="7" />
+      <rect x="92" y="278" width="7" height="7" /><rect x="106" y="278" width="7" height="7" />
+    </g>
+
+    <!-- Пирамида и кардиограмма слева -->
+    <g class="hud-stroke" stroke-width="2">
+      <ellipse cx="136" cy="396" rx="88" ry="20" class="hud-stroke-soft" />
+      <polygon points="136,316 86,396 186,396" class="hud-soft" />
+      <line x1="136" y1="316" x2="136" y2="396" />
+      <rect x="44" y="484" width="226" height="96" rx="6" />
+      <polyline points="56,534 102,534 118,504 134,568 152,494 170,554 188,524 206,544 256,544" />
+    </g>
+
+    <!-- Верхний правый: HP и круги -->
+    <g class="hud-stroke" stroke-width="2.2">
+      <circle cx="852" cy="64" r="11" /><circle cx="882" cy="64" r="11" />
+      <circle cx="912" cy="64" r="11" /><circle cx="942" cy="64" r="11" />
+      <circle cx="852" cy="96" r="11" /><circle cx="852" cy="96" r="4" class="hud-fill" />
+      <circle cx="882" cy="96" r="11" /><circle cx="912" cy="96" r="11" />
+      <rect x="1028" y="54" width="114" height="26" rx="4" />
+      <rect x="1034" y="60" width="72" height="14" rx="2" class="hud-fill" />
+    </g>
+    <text x="984" y="69" dominant-baseline="central" class="hud-fill" font-size="28" font-weight="700">HP</text>
+
+    <!-- Правый сектор: пирог, столбик, радар, шевроны, треугольник -->
+    <g class="hud-stroke" stroke-width="2">
+      <circle cx="1014" cy="248" r="54" class="hud-soft" />
+      <path d="M 1014 248 L 1014 194 A 54 54 0 0 1 1062 222 Z" class="hud-fill" opacity="0.65" />
+      <rect x="1102" y="198" width="44" height="106" rx="5" />
+      <rect x="1108" y="206" width="32" height="10" class="hud-fill" />
+      <rect x="1108" y="222" width="32" height="10" class="hud-fill" />
+      <rect x="1108" y="238" width="32" height="10" class="hud-fill" />
+      <rect x="1108" y="254" width="32" height="10" class="hud-fill" />
+      <circle cx="1014" cy="408" r="78" />
+      <circle cx="1014" cy="408" r="52" class="hud-stroke-soft" />
+      <circle cx="1014" cy="408" r="24" class="hud-stroke-soft" />
+      <line x1="930" y1="408" x2="1098" y2="408" class="hud-stroke-soft" />
+      <line x1="1014" y1="324" x2="1014" y2="492" class="hud-stroke-soft" />
+      <rect x="1084" y="544" width="76" height="76" rx="8" />
+      <polygon points="1122,558 1148,604 1096,604" class="hud-soft" />
+    </g>
+    <g class="ring-cw">
+      <line x1="1014" y1="408" x2="1014" y2="334" class="hud-stroke" stroke-width="2.6" />
+    </g>
+
+    <!-- Нижние 4 круга -->
+    <g class="hud-stroke" stroke-width="4">
+      <circle cx="516" cy="612" r="20" /><circle cx="572" cy="612" r="20" />
+      <circle cx="628" cy="612" r="20" /><circle cx="684" cy="612" r="20" />
+    </g>
+
+    <!-- Центральные вращающиеся кольца и C.E.L.I.S. -->
+    <g class="ring-cw">
+      <circle cx="600" cy="336" r="196" class="hud-stroke" stroke-width="2.4" stroke-dasharray="48 16 14 16" />
+      <circle cx="600" cy="336" r="154" class="hud-stroke" stroke-width="14" stroke-dasharray="36 22" opacity="0.55" />
+    </g>
+    <g class="ring-ccw">
+      <circle cx="600" cy="336" r="176" class="hud-stroke-soft" stroke-width="2" stroke-dasharray="10 18" />
+      <circle cx="600" cy="336" r="126" class="hud-stroke" stroke-width="2.2" stroke-dasharray="70 24" />
+    </g>
+    <line x1="510" y1="312" x2="690" y2="312" class="hud-stroke" stroke-width="1.6" />
+    <line x1="510" y1="360" x2="690" y2="360" class="hud-stroke" stroke-width="1.6" />
+    <text x="600" y="336" text-anchor="middle" dominant-baseline="central" class="hud-fill" font-size="38" font-weight="800" letter-spacing="5">C.E.L.I.S.</text>
+  </svg>
+
   <div class="card">
-    <h1>C.i.w.S</h1>
-    <div class="subtitle">Протокол интерфейса · 2026</div>
-    <div id="log">C.i.w.S: На связи C.i.w.S, чем могу помочь, мисс?</div>
+    <h1>C.E.L.I.S.</h1>
+    <div class="subtitle">Celine's Everyday Life Intelligence System</div>
+    <div id="log">На связи C.E.L.I.S. Чем могу помочь, мисс?</div>
 
     <div class="input-row">
-      <input id="cmdInput" type="text" placeholder="Команда текстом, мисс...">
+      <input id="cmdInput" type="text" placeholder="Команда текстом..." autocomplete="off">
       <button id="sendBtn" type="button">Ок</button>
     </div>
 
@@ -137,7 +291,7 @@
       <button id="talkBtn" type="button" aria-label="Голос">
         <svg width="32" height="42" viewBox="0 0 34 44" fill="none" aria-hidden="true">
           <polygon points="17,2 32,22 17,28 2,22" fill="#FFF7E6" fill-opacity="0.95"/>
-          <polygon points="17,28 32,22 17,42 2,22" fill="#A9B7C6" fill-opacity="0.9"/>
+          <polygon points="17,28 32,22 17,42 2,22" fill="#FFF7E6" fill-opacity="0.65"/>
         </svg>
         <span class="btn-label" id="btnLabel">Старт</span>
       </button>
@@ -151,49 +305,103 @@
     const log = document.getElementById('log');
     const cmdInput = document.getElementById('cmdInput');
     const sendBtn = document.getElementById('sendBtn');
+    const hudBg = document.getElementById('hudBg');
+    const NOTES_KEY = 'celis_notes_v1';
+
+    function pause(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
 
     function getAddress() {
       return Math.random() < 0.8 ? 'мисс' : 'мэм';
     }
 
     function speak(text) {
-      if (!('speechSynthesis' in window)) return;
-      window.speechSynthesis.cancel();
-      const msg = new SpeechSynthesisUtterance(text);
-      msg.lang = 'ru-RU';
-      window.speechSynthesis.speak(msg);
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const msg = new SpeechSynthesisUtterance(text);
+        msg.lang = 'ru-RU';
+        window.speechSynthesis.speak(msg);
+      } catch {}
     }
 
-    function handleCommand(userText) {
-      const clean = userText.trim();
+    function loadNotes() {
+      try { return JSON.parse(localStorage.getItem(NOTES_KEY) || '[]'); } catch { return []; }
+    }
+
+    function saveNotes(notes) {
+      try { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); } catch {}
+    }
+
+    function weatherText(code) {
+      if (code === 0) return 'ясно';
+      if ([1, 2, 3].includes(code)) return 'переменная облачность';
+      if ([45, 48].includes(code)) return 'туман';
+      if ([51, 53, 55, 61, 63, 65].includes(code)) return 'дождь';
+      if ([71, 73, 75, 77, 85, 86].includes(code)) return 'снег';
+      return 'неустойчивая погода';
+    }
+
+    async function fetchAlmatyWeather(address) {
+      const url = 'https://api.open-meteo.com/v1/forecast?latitude=43.2389&longitude=76.8897&current=temperature_2m,weather_code&timezone=Asia%2FAlmaty';
+      const res = await fetch(url);
+      const data = await res.json();
+      const temp = Math.round(data.current.temperature_2m);
+      return `В Алматы ${temp} градусов, ${weatherText(data.current.weather_code)}, ${address}.`;
+    }
+
+    async function handleCommand(userText) {
+      const clean = (userText || '').trim();
       if (!clean) return;
       const lower = clean.toLowerCase();
       const address = getAddress();
+      const waitPhrase = address === 'мэм' ? 'Подождите, мэм.' : 'Секундочку, мисс.';
 
-      let reply = `Принято, ${address}. Запрос: «${clean}». Модуль живого ИИ пока не подключён.`;
-      if (lower.includes('привет') || lower.includes('здравствуй')) {
-        reply = 'На связи C.i.w.S, чем могу помочь, мисс?';
+      hudBg.classList.add('thinking');
+      log.textContent = waitPhrase;
+      speak(waitPhrase);
+      await pause(550);
+
+      let reply = `Готово, ${address}.`;
+      if (lower.includes('привет') || lower.includes('здравствуй') || lower.includes('hello')) {
+        reply = `На связи C.E.L.I.S. Чем могу помочь, ${address}?`;
       } else if (lower.includes('кто ты') || lower.includes('что ты')) {
-        reply = 'Я C.i.w.S — Celine inspired with Spider-Man. Программный ассистент, созданный Селин в 2026 году при поддержке сервисов Google и Google Gemini.';
+        reply = `Я C.E.L.I.S. — Celine's Everyday Life Intelligence System, ${address}.`;
       } else if (lower.includes('время') || lower.includes('час')) {
         const now = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-        reply = `Проверяю, ${address}. Сейчас ${now}.`;
+        reply = `Сейчас ${now}, ${address}.`;
+      } else if (lower.includes('погод') || lower.includes('weather')) {
+        try { reply = await fetchAlmatyWeather(address); } catch { reply = `Погода недоступна, ${address}.`; }
+      } else if (lower.startsWith('запиши ') || lower.startsWith('заметка ')) {
+        const note = clean.replace(/^(запиши|заметка)\s+/i, '').trim();
+        const notes = loadNotes();
+        notes.push(note);
+        saveNotes(notes);
+        reply = `Сохранила, ${address}.`;
+      } else if (lower === 'заметки' || lower === 'список') {
+        const notes = loadNotes();
+        reply = notes.length ? `Заметки: ${notes.join(' · ')}, ${address}.` : `Заметок нет, ${address}.`;
       } else if (lower.includes('устал') || lower.includes('устала') || lower.includes('грустн')) {
-        reply = `Зафиксировано, ${address}. Рекомендую короткий перерыв или список из двух приоритетных шагов.`;
+        reply = `Короткий перерыв или два главных пункта, ${address}.`;
       }
 
-      log.textContent = `Вы: ${clean}\n\nC.i.w.S: ${reply}`;
+      hudBg.classList.remove('thinking');
+      log.textContent = reply;
       speak(reply);
     }
 
-    sendBtn.addEventListener('click', () => {
-      handleCommand(cmdInput.value);
+    function submitText() {
+      const value = cmdInput.value;
       cmdInput.value = '';
-    });
+      handleCommand(value);
+    }
+
+    sendBtn.addEventListener('click', submitText);
     cmdInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
-        handleCommand(cmdInput.value);
-        cmdInput.value = '';
+        e.preventDefault();
+        submitText();
       }
     });
 
@@ -208,35 +416,33 @@
     }
 
     if (SpeechRecognition) {
-      recognition = new SpeechRecognition();
-      recognition.lang = 'ru-RU';
-      recognition.interimResults = false;
-
-      recognition.onstart = () => {
-        isListening = true;
-        btn.classList.add('listening');
-        btnLabel.textContent = 'Стоп';
-        log.textContent = 'C.i.w.S: Слушаю...';
-      };
-
-      recognition.onresult = (event) => {
-        const text = event.results[0][0].transcript;
-        handleCommand(text);
-      };
-
-      recognition.onerror = (event) => {
-        resetBtn();
-        log.textContent = `C.i.w.S: Голос недоступен (${event.error}). Используйте поле ввода ниже или откройте по HTTPS.`;
-      };
-
-      recognition.onend = () => {
-        resetBtn();
-      };
+      try {
+        recognition = new SpeechRecognition();
+        recognition.lang = 'ru-RU';
+        recognition.interimResults = false;
+        recognition.onstart = () => {
+          isListening = true;
+          btn.classList.add('listening');
+          btnLabel.textContent = 'Стоп';
+          log.textContent = `Слушаю, ${getAddress()}.`;
+        };
+        recognition.onresult = (event) => {
+          const text = event.results?.[0]?.[0]?.transcript || '';
+          handleCommand(text);
+        };
+        recognition.onerror = (event) => {
+          resetBtn();
+          log.textContent = `Голос недоступен (${event.error}), ${getAddress()}.`;
+        };
+        recognition.onend = resetBtn;
+      } catch {
+        recognition = null;
+      }
     }
 
     btn.addEventListener('click', () => {
       if (!recognition) {
-        log.textContent = 'C.i.w.S: В этом окне нет распознавания речи. Используйте поле ввода ниже.';
+        log.textContent = `Голосовой ввод недоступен, ${getAddress()}.`;
         return;
       }
       if (isListening) {
@@ -245,11 +451,15 @@
       } else {
         try {
           recognition.start();
-        } catch (err) {
+        } catch {
           resetBtn();
-          log.textContent = 'C.i.w.S: Перезапустите ввод ещё раз.';
+          log.textContent = `Повтори запуск, ${getAddress()}.`;
         }
       }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      document.body.classList.toggle('paused', document.hidden);
     });
   </script>
 </body>
