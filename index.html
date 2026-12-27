@@ -1,466 +1,981 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#FFF7E6">
-  <link rel="manifest" href="manifest.json">
-  <title>C.E.L.I.S.</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>C.E.L.I.S</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#FFF7E6" />
   <style>
     :root {
-      --cream: #FFF7E6;
-      --petal: #F7C8D3;
-      --rosewood: #B46A72;
+      --bg: #FFF7E6;
+      --rose: #B46A72;
+      --rose-soft: rgba(180, 106, 114, 0.24);
       --sage: #A8B58A;
-      --sky: #A9B7C6;
-      --midnight: #2D3A47;
+      --sage-soft: rgba(168, 181, 138, 0.30);
+      --ink: #2D3A47;
     }
-    * { box-sizing: border-box; }
-    html, body {
+
+    * {
+      box-sizing: border-box;
       margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
       width: 100%;
-      min-height: 100vh;
-      font-family: system-ui, -apple-system, sans-serif;
-      color: var(--midnight);
-      background: var(--cream);
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--rose);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    /* Плавающий живой фон + сетка */
+    .ambient-bg {
+      position: fixed;
+      inset: -35%;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 22% 28%, rgba(168, 181, 138, 0.22) 0%, transparent 45%),
+        radial-gradient(circle at 78% 72%, rgba(180, 106, 114, 0.16) 0%, transparent 48%),
+        radial-gradient(circle at 50% 50%, rgba(255, 247, 230, 0.92) 0%, transparent 65%);
+      animation: bgFloat 16s ease-in-out infinite alternate;
+    }
+
+    .grid-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(180, 106, 114, 0.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(168, 181, 138, 0.055) 1px, transparent 1px);
+      background-size: 32px 32px;
+      animation: gridDrift 24s linear infinite;
+    }
+
+    @keyframes bgFloat {
+      0% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(3.5%, -3%) scale(1.05); }
+      100% { transform: translate(-3%, 3.5%) scale(1.02); }
+    }
+
+    @keyframes gridDrift {
+      from { background-position: 0 0; }
+      to { background-position: 32px 32px; }
+    }
+
+    /* Основной HUD-контейнер */
+    .hud-shell {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      min-height: 0;
+      padding: 10px 14px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .hud-frame {
+      flex: 1;
+      min-height: 0;
+      border: 1.5px solid rgba(180, 106, 114, 0.72);
+      border-radius: 14px;
+      background: rgba(255, 247, 230, 0.42);
+      padding: 8px 12px;
+      display: grid;
+      grid-template-rows: 58px 1fr 56px;
+      gap: 8px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Верхняя полоса HUD */
+    .hud-top {
+      display: grid;
+      grid-template-columns: 1.2fr auto 1.1fr;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1.5px solid rgba(180, 106, 114, 0.55);
+      padding-bottom: 6px;
+    }
+
+    .top-left {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      height: 100%;
+    }
+
+    .histogram {
+      display: flex;
+      align-items: flex-end;
+      gap: 2.5px;
+      height: 36px;
+      flex: 1;
+      max-width: 240px;
+    }
+
+    .hist-bar {
+      flex: 1;
+      border-radius: 1px 1px 0 0;
+      background: var(--rose);
+      animation: histWave 1.8s ease-in-out infinite;
+    }
+
+    .hist-bar.sage {
+      background: var(--sage);
+    }
+
+    @keyframes histWave {
+      0%, 100% { transform: scaleY(0.45); opacity: 0.75; }
+      50% { transform: scaleY(1); opacity: 1; }
+    }
+
+    .status-pill {
+      border: 1.5px solid rgba(180, 106, 114, 0.65);
+      border-radius: 6px;
+      padding: 5px 14px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.6px;
+      color: var(--sage);
+      background: rgba(255, 247, 230, 0.85);
+      white-space: nowrap;
+    }
+
+    .top-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .mini-dots {
+      display: grid;
+      grid-template-columns: repeat(4, 9px);
+      gap: 3px;
+    }
+
+    .mini-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      border: 1.5px solid var(--rose);
+    }
+
+    .mini-dot.on {
+      background: var(--sage);
+      border-color: var(--sage);
+    }
+
+    .hp-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    .hp-box {
+      width: 92px;
+      height: 14px;
+      border: 1.5px solid var(--rose);
+      padding: 2px;
+    }
+
+    .hp-fill {
+      height: 100%;
+      width: 76%;
+      background: linear-gradient(90deg, var(--sage), var(--rose));
+      animation: hpBreath 4.5s ease-in-out infinite;
+    }
+
+    @keyframes hpBreath {
+      0%, 100% { width: 64%; }
+      50% { width: 90%; }
+    }
+
+    /* Центральная сетка */
+    .hud-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1.35fr 1.05fr;
+      gap: 10px;
+      min-height: 0;
+      align-items: stretch;
+    }
+
+    .col-stack {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 0;
+    }
+
+    .hud-card {
+      border: 1.2px solid rgba(180, 106, 114, 0.55);
+      border-radius: 8px;
+      background: rgba(255, 247, 230, 0.65);
+      padding: 6px 8px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      color: var(--sage);
+      margin-bottom: 4px;
+    }
+
+    /* 3 процента */
+    .rings-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      align-items: center;
+    }
+
+    .ring-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .ring-gauge {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 4px solid var(--rose-soft);
+      border-top-color: var(--rose);
+      border-right-color: var(--sage);
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 18px;
-      overflow-x: hidden;
+      font-size: 12px;
+      font-weight: 800;
+      position: relative;
     }
 
-    /* Полный HUD-фон по референсу */
-    .hud-bg {
-      position: fixed;
+    .ring-gauge::before {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      border-radius: 50%;
+      border: 1.5px dashed rgba(180, 106, 114, 0.55);
+      animation: spinCW 9s linear infinite;
+    }
+
+    /* Матрица точек */
+    .matrix-grid {
+      display: grid;
+      grid-template-columns: repeat(14, 1fr);
+      gap: 3px;
+    }
+
+    .m-cell {
+      height: 5px;
+      border-radius: 1px;
+      background: var(--rose-soft);
+    }
+
+    .m-cell.rose { background: var(--rose); }
+    .m-cell.sage { background: var(--sage); }
+
+    /* Пирамида / 3D блок */
+    .pyramid-svg {
+      width: 100%;
+      height: 76px;
+      display: block;
+    }
+
+    /* Пульс */
+    .pulse-box {
+      display: grid;
+      grid-template-columns: 1fr 48px;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .pulse-svg {
+      width: 100%;
+      height: 56px;
+      border: 1px solid rgba(180, 106, 114, 0.35);
+      border-radius: 4px;
+      background: rgba(255, 247, 230, 0.5);
+    }
+
+    .pulse-path {
+      fill: none;
+      stroke: var(--rose);
+      stroke-width: 1.8;
+      stroke-dasharray: 280;
+      stroke-dashoffset: 280;
+      animation: pulseSweep 2.4s linear infinite;
+    }
+
+    @keyframes pulseSweep {
+      0% { stroke-dashoffset: 280; }
+      100% { stroke-dashoffset: -280; }
+    }
+
+    .led-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .led-dot {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      border: 1.5px solid var(--rose);
+      animation: ledBlink 2.2s ease-in-out infinite;
+    }
+
+    .led-dot:nth-child(2) { animation-delay: 0.5s; background: var(--sage-soft); }
+    .led-dot:nth-child(3) { animation-delay: 1s; background: var(--rose-soft); }
+
+    @keyframes ledBlink {
+      0%, 100% { transform: scale(1); opacity: 0.65; }
+      50% { transform: scale(1.12); opacity: 1; background: var(--rose); }
+    }
+
+    /* Центр */
+    .center-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      position: relative;
+      min-height: 0;
+    }
+
+    .reactor-wrap {
+      position: relative;
+      width: min(295px, 46vh);
+      height: min(295px, 46vh);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .reactor-svg {
+      position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
-      pointer-events: none;
-      z-index: 0;
-    }
-    .hud-stroke {
-      fill: none;
-      stroke: var(--rosewood);
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      vector-effect: non-scaling-stroke;
-    }
-    .hud-fill { fill: var(--rosewood); }
-    .hud-soft { fill: rgba(180, 106, 114, 0.28); }
-    .hud-stroke-soft {
-      fill: none;
-      stroke: rgba(180, 106, 114, 0.45);
-      stroke-linecap: round;
-      vector-effect: non-scaling-stroke;
+      overflow: visible;
     }
 
-    .ring-cw {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: ringSpinCW 22s linear infinite;
-    }
-    .ring-ccw {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: ringSpinCCW 15s linear infinite;
-    }
-    .hud-bg.thinking .ring-cw { animation-duration: 5s; }
-    .hud-bg.thinking .ring-ccw { animation-duration: 3.5s; }
+    .cw { transform-origin: 50% 50%; animation: spinCW 24s linear infinite; }
+    .ccw { transform-origin: 50% 50%; animation: spinCCW 17s linear infinite; }
+    .fast { transform-origin: 50% 50%; animation: spinCW 8s linear infinite; }
 
-    @keyframes ringSpinCW { to { transform: rotate(360deg); } }
-    @keyframes ringSpinCCW { to { transform: rotate(-360deg); } }
+    body.thinking .cw { animation-duration: 5.5s; }
+    body.thinking .ccw { animation-duration: 3.8s; }
+    body.thinking .fast { animation-duration: 2s; }
 
-    body.paused .ring-cw,
-    body.paused .ring-ccw {
-      animation-play-state: paused;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .ring-cw, .ring-ccw { animation: none; }
-    }
+    @keyframes spinCW { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes spinCCW { from { transform: rotate(360deg); } to { transform: rotate(-360deg); } }
 
-    /* Карточка из первого кода поверх HUD */
-    .card {
+    .reactor-label {
       position: relative;
-      z-index: 1;
-      width: 100%;
-      max-width: 440px;
-      min-height: 540px;
-      background: rgba(255, 247, 230, 0.84);
-      backdrop-filter: blur(8px);
-      border: 1.5px solid rgba(180, 106, 114, 0.35);
-      border-radius: 28px;
-      padding: 26px 20px;
-      box-shadow: 0 18px 40px rgba(180, 106, 114, 0.14);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
+      z-index: 2;
+      padding: 6px 14px;
+      border-top: 1.5px solid var(--sage);
+      border-bottom: 1.5px solid var(--sage);
+      background: rgba(255, 247, 230, 0.85);
+      font-size: clamp(22px, 3.3vw, 34px);
+      font-weight: 800;
+      letter-spacing: 3px;
+      color: var(--rose);
+    }
+
+    body.listening .reactor-label { color: var(--sage); }
+
+    .reply-bubble {
+      max-width: 96%;
+      padding: 7px 16px;
+      border-radius: 999px;
+      border: 1.2px solid rgba(180, 106, 114, 0.45);
+      background: rgba(255, 247, 230, 0.92);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 500;
       text-align: center;
+      box-shadow: 0 4px 14px rgba(180, 106, 114, 0.08);
     }
-    h1 { margin: 0 0 4px; font-size: 32px; letter-spacing: 0.12em; color: var(--rosewood); }
-    .subtitle { margin: 0 0 16px; font-size: 13px; color: var(--rosewood); opacity: 0.85; }
-    #log {
-      width: 100%;
-      padding: 15px;
-      border-radius: 18px;
-      background: rgba(255, 255, 255, 0.78);
-      border: 1px solid rgba(180, 106, 114, 0.25);
-      min-height: 112px;
-      text-align: left;
-      white-space: pre-line;
-      line-height: 1.48;
-      font-size: 15px;
-    }
-    .input-row {
-      width: 100%;
-      display: flex;
+
+    /* Правая колонка */
+    .right-top {
+      display: grid;
+      grid-template-columns: 1fr 48px;
       gap: 8px;
-      margin-top: 12px;
-    }
-    #cmdInput {
-      flex: 1;
-      border: 1px solid rgba(180, 106, 114, 0.42);
-      border-radius: 14px;
-      padding: 11px 13px;
-      font-size: 14px;
-      background: rgba(255, 255, 255, 0.92);
-      color: var(--midnight);
-      outline: none;
-    }
-    #sendBtn {
-      border: none;
-      border-radius: 14px;
-      padding: 0 16px;
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--cream);
-      background: var(--rosewood);
-      cursor: pointer;
-    }
-    .btn-wrap {
-      margin-top: auto;
-      padding-top: 24px;
-      padding-bottom: 10px;
-      display: flex;
-      flex-direction: column;
       align-items: center;
-      gap: 10px;
     }
-    button#talkBtn {
-      width: 118px;
-      height: 118px;
-      border: 3px solid rgba(180, 106, 114, 0.45);
-      border-radius: 50%;
-      color: var(--cream);
-      background: var(--midnight);
-      cursor: pointer;
+
+    .pie-svg {
+      width: 74px;
+      height: 74px;
+      margin: 0 auto;
+      display: block;
+    }
+
+    .seg-bars {
       display: flex;
       flex-direction: column;
+      gap: 4px;
+    }
+
+    .seg-bar {
+      height: 9px;
+      border: 1px solid var(--rose);
+      border-radius: 1px;
+      background: var(--sage-soft);
+    }
+
+    .seg-bar.fill-rose { background: var(--rose); }
+    .seg-bar.fill-sage { background: var(--sage); }
+
+    .radar-card {
+      display: flex;
       align-items: center;
       justify-content: center;
-      gap: 4px;
-      box-shadow: 0 12px 26px rgba(45, 58, 71, 0.24);
-      transition: transform 0.12s ease, box-shadow 0.2s ease;
+      padding: 6px;
     }
-    button#talkBtn.listening {
-      background: var(--rosewood);
-      box-shadow: 0 0 0 10px rgba(180, 106, 114, 0.22);
+
+    .radar-svg {
+      width: 122px;
+      height: 122px;
     }
-    button#talkBtn:active { transform: scale(0.95); }
-    .btn-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-    .hint { font-size: 12px; opacity: 0.75; }
+
+    .radar-beam {
+      transform-origin: 50% 50%;
+      animation: spinCW 5s linear infinite;
+    }
+
+    .chevrons-row {
+      display: flex;
+      gap: 2px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--rose);
+      overflow: hidden;
+      letter-spacing: -2px;
+    }
+
+    .chevrons-row span {
+      animation: chevPulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes chevPulse {
+      0%, 100% { opacity: 0.3; color: var(--sage); }
+      50% { opacity: 1; color: var(--rose); }
+    }
+
+    /* Нижняя полоса HUD */
+    .hud-bottom {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+      border-top: 1.5px solid rgba(180, 106, 114, 0.55);
+      padding-top: 6px;
+    }
+
+    .triangle-badge {
+      justify-self: end;
+      width: 44px;
+      height: 38px;
+      background: var(--rose);
+      clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+      opacity: 0.88;
+    }
+
+    /* Док ввода */
+    .dock {
+      position: relative;
+      z-index: 2;
+      padding: 2px 14px 10px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .input-bar {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 247, 230, 0.96);
+      border: 1.8px solid rgba(180, 106, 114, 0.72);
+      border-radius: 999px;
+      padding: 5px 8px 5px 12px;
+      box-shadow: 0 5px 18px rgba(180, 106, 114, 0.12);
+    }
+
+    .btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: var(--rose);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 21px;
+      flex-shrink: 0;
+    }
+
+    .btn.mic { color: var(--rose); }
+    .btn.mic.active {
+      background: var(--sage);
+      color: var(--bg);
+      animation: micRing 1.1s ease-in-out infinite;
+    }
+
+    @keyframes micRing {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(168, 181, 138, 0.6); }
+      50% { box-shadow: 0 0 0 8px rgba(168, 181, 138, 0); }
+    }
+
+    .btn.send {
+      background: var(--sage);
+      color: var(--bg);
+    }
+
+    .prompt-input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--ink);
+      font-size: 14px;
+      padding: 4px;
+    }
+
+    .prompt-input::placeholder { color: rgba(180, 106, 114, 0.72); }
+
+    @media (max-width: 760px) {
+      .hud-grid {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr auto;
+      }
+      .col-stack.right { display: none; }
+      .col-stack.left { flex-direction: row; }
+      .pyramid-svg, .matrix-grid { display: none; }
+      .reactor-wrap { width: 210px; height: 210px; }
+    }
   </style>
 </head>
 <body>
-  <svg id="hudBg" class="hud-bg" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <!-- Рамка -->
-    <path d="M 24 45 L 55 18 H 1145 L 1176 45 V 630 L 1145 657 H 55 L 24 630 Z" class="hud-stroke" stroke-width="2.2" />
+  <div class="ambient-bg"></div>
+  <div class="grid-bg"></div>
 
-    <!-- Верхний левый: столбцы -->
-    <g class="hud-fill" opacity="0.72">
-      <rect x="64" y="86" width="8" height="36" /><rect x="78" y="64" width="8" height="58" />
-      <rect x="92" y="96" width="8" height="26" /><rect x="106" y="54" width="8" height="68" />
-      <rect x="120" y="78" width="8" height="44" /><rect x="134" y="92" width="8" height="30" />
-      <rect x="148" y="58" width="8" height="64" /><rect x="162" y="82" width="8" height="40" />
-      <rect x="176" y="48" width="8" height="74" /><rect x="190" y="72" width="8" height="50" />
-      <rect x="204" y="94" width="8" height="28" /><rect x="218" y="62" width="8" height="60" />
-      <rect x="232" y="84" width="8" height="38" /><rect x="246" y="68" width="8" height="54" />
-      <rect x="260" y="90" width="8" height="32" /><rect x="274" y="76" width="8" height="46" />
-    </g>
+  <div class="hud-shell">
+    <div class="hud-frame">
+      <!-- Верх -->
+      <div class="hud-top">
+        <div class="top-left">
+          <div class="histogram" id="histogram"></div>
+        </div>
+        <div class="status-pill" id="statusPill">C.E.L.I.S SYSTEM STATUS: ONLINE</div>
+        <div class="top-right">
+          <div class="mini-dots" id="miniDots"></div>
+          <div class="hp-wrap">
+            <span>HP</span>
+            <div class="hp-box"><div class="hp-fill"></div></div>
+          </div>
+        </div>
+      </div>
 
-    <!-- 30% / 60% / 90% -->
-    <g class="hud-stroke" stroke-width="7">
-      <circle cx="96" cy="186" r="30" class="hud-stroke-soft" />
-      <path d="M 96 156 A 30 30 0 0 1 124 196" />
-      <circle cx="176" cy="186" r="30" class="hud-stroke-soft" />
-      <path d="M 176 156 A 30 30 0 1 1 154 208" />
-      <circle cx="256" cy="186" r="30" class="hud-stroke-soft" />
-      <path d="M 256 156 A 30 30 0 1 1 227 174" />
-    </g>
-    <g class="hud-fill" font-size="13" font-weight="700" text-anchor="middle" dominant-baseline="central">
-      <text x="96" y="186">30%</text>
-      <text x="176" y="186">60%</text>
-      <text x="256" y="186">90%</text>
-    </g>
+      <!-- Центр -->
+      <div class="hud-grid">
+        <!-- Левая панель -->
+        <div class="col-stack left">
+          <div class="hud-card rings-row">
+            <div class="ring-card"><div class="ring-gauge" id="pctA">30%</div></div>
+            <div class="ring-card"><div class="ring-gauge" id="pctB">60%</div></div>
+            <div class="ring-card"><div class="ring-gauge" id="pctC">90%</div></div>
+          </div>
 
-    <!-- Точечная матрица слева -->
-    <g class="hud-fill" opacity="0.55">
-      <rect x="64" y="246" width="7" height="7" /><rect x="78" y="246" width="7" height="7" />
-      <rect x="92" y="246" width="7" height="7" /><rect x="106" y="246" width="7" height="7" />
-      <rect x="120" y="246" width="7" height="7" /><rect x="134" y="246" width="7" height="7" />
-      <rect x="148" y="246" width="7" height="7" /><rect x="162" y="246" width="7" height="7" />
-      <rect x="64" y="262" width="7" height="7" /><rect x="78" y="262" width="7" height="7" />
-      <rect x="92" y="262" width="7" height="7" /><rect x="106" y="262" width="7" height="7" />
-      <rect x="120" y="262" width="7" height="7" /><rect x="134" y="262" width="7" height="7" />
-      <rect x="64" y="278" width="7" height="7" /><rect x="78" y="278" width="7" height="7" />
-      <rect x="92" y="278" width="7" height="7" /><rect x="106" y="278" width="7" height="7" />
-    </g>
+          <div class="hud-card">
+            <div class="card-head"><span>MATRIX</span><span>NODE</span></div>
+            <div class="matrix-grid" id="matrixGrid"></div>
+          </div>
 
-    <!-- Пирамида и кардиограмма слева -->
-    <g class="hud-stroke" stroke-width="2">
-      <ellipse cx="136" cy="396" rx="88" ry="20" class="hud-stroke-soft" />
-      <polygon points="136,316 86,396 186,396" class="hud-soft" />
-      <line x1="136" y1="316" x2="136" y2="396" />
-      <rect x="44" y="484" width="226" height="96" rx="6" />
-      <polyline points="56,534 102,534 118,504 134,568 152,494 170,554 188,524 206,544 256,544" />
-    </g>
+          <div class="hud-card">
+            <svg class="pyramid-svg" viewBox="0 0 220 80">
+              <ellipse cx="110" cy="68" rx="76" ry="9" fill="none" stroke="#B46A72" stroke-width="1.4" />
+              <polygon points="110,8 48,66 110,74" fill="rgba(180,106,114,0.22)" stroke="#B46A72" stroke-width="1.4" />
+              <polygon points="110,8 172,66 110,74" fill="rgba(168,181,138,0.26)" stroke="#B46A72" stroke-width="1.4" />
+              <line x1="110" y1="8" x2="110" y2="74" stroke="#B46A72" stroke-width="1.2" />
+            </svg>
+          </div>
 
-    <!-- Верхний правый: HP и круги -->
-    <g class="hud-stroke" stroke-width="2.2">
-      <circle cx="852" cy="64" r="11" /><circle cx="882" cy="64" r="11" />
-      <circle cx="912" cy="64" r="11" /><circle cx="942" cy="64" r="11" />
-      <circle cx="852" cy="96" r="11" /><circle cx="852" cy="96" r="4" class="hud-fill" />
-      <circle cx="882" cy="96" r="11" /><circle cx="912" cy="96" r="11" />
-      <rect x="1028" y="54" width="114" height="26" rx="4" />
-      <rect x="1034" y="60" width="72" height="14" rx="2" class="hud-fill" />
-    </g>
-    <text x="984" y="69" dominant-baseline="central" class="hud-fill" font-size="28" font-weight="700">HP</text>
+          <div class="hud-card pulse-box">
+            <div>
+              <div class="card-head"><span>PULSE</span><span id="modeLabel">AI ACTIVE</span></div>
+              <svg class="pulse-svg" viewBox="0 0 220 56" preserveAspectRatio="none">
+                <polyline class="pulse-path" points="0,30 22,30 34,12 46,46 58,18 70,38 82,26 112,26 124,8 136,48 148,20 162,32 220,32" />
+              </svg>
+            </div>
+            <div class="led-stack">
+              <div class="led-dot"></div>
+              <div class="led-dot"></div>
+              <div class="led-dot"></div>
+            </div>
+          </div>
+        </div>
 
-    <!-- Правый сектор: пирог, столбик, радар, шевроны, треугольник -->
-    <g class="hud-stroke" stroke-width="2">
-      <circle cx="1014" cy="248" r="54" class="hud-soft" />
-      <path d="M 1014 248 L 1014 194 A 54 54 0 0 1 1062 222 Z" class="hud-fill" opacity="0.65" />
-      <rect x="1102" y="198" width="44" height="106" rx="5" />
-      <rect x="1108" y="206" width="32" height="10" class="hud-fill" />
-      <rect x="1108" y="222" width="32" height="10" class="hud-fill" />
-      <rect x="1108" y="238" width="32" height="10" class="hud-fill" />
-      <rect x="1108" y="254" width="32" height="10" class="hud-fill" />
-      <circle cx="1014" cy="408" r="78" />
-      <circle cx="1014" cy="408" r="52" class="hud-stroke-soft" />
-      <circle cx="1014" cy="408" r="24" class="hud-stroke-soft" />
-      <line x1="930" y1="408" x2="1098" y2="408" class="hud-stroke-soft" />
-      <line x1="1014" y1="324" x2="1014" y2="492" class="hud-stroke-soft" />
-      <rect x="1084" y="544" width="76" height="76" rx="8" />
-      <polygon points="1122,558 1148,604 1096,604" class="hud-soft" />
-    </g>
-    <g class="ring-cw">
-      <line x1="1014" y1="408" x2="1014" y2="334" class="hud-stroke" stroke-width="2.6" />
-    </g>
+        <!-- Центральный круг -->
+        <div class="center-col">
+          <div class="reactor-wrap">
+            <svg class="reactor-svg" viewBox="0 0 320 320">
+              <circle cx="160" cy="160" r="150" fill="none" stroke="#B46A72" stroke-width="1.6" stroke-dasharray="48 14 10 14" class="cw" />
+              <circle cx="160" cy="160" r="134" fill="none" stroke="#A8B58A" stroke-width="9" stroke-dasharray="58 28" class="ccw" />
+              <circle cx="160" cy="160" r="118" fill="none" stroke="#B46A72" stroke-width="6" stroke-dasharray="36 22 14 22" class="cw" />
+              <circle cx="160" cy="160" r="102" fill="none" stroke="#A8B58A" stroke-width="2" stroke-dasharray="3 6" class="fast" />
+              <circle cx="160" cy="160" r="84" fill="none" stroke="rgba(180,106,114,0.55)" stroke-width="1.2" />
+              <!-- Перекрестия и уголки -->
+              <line x1="160" y1="0" x2="160" y2="34" stroke="#B46A72" stroke-width="2.2" />
+              <line x1="160" y1="286" x2="160" y2="320" stroke="#B46A72" stroke-width="2.2" />
+              <line x1="0" y1="160" x2="34" y2="160" stroke="#A8B58A" stroke-width="2.2" />
+              <line x1="286" y1="160" x2="320" y2="160" stroke="#A8B58A" stroke-width="2.2" />
+              <polyline points="56,74 56,56 74,56" fill="none" stroke="#B46A72" stroke-width="2" />
+              <polyline points="246,56 264,56 264,74" fill="none" stroke="#B46A72" stroke-width="2" />
+              <polyline points="56,246 56,264 74,264" fill="none" stroke="#B46A72" stroke-width="2" />
+              <polyline points="246,264 264,264 264,246" fill="none" stroke="#B46A72" stroke-width="2" />
+            </svg>
+            <div class="reactor-label">C.E.L.I.S</div>
+          </div>
+          <div class="reply-bubble" id="replyBubble">Готова к работе, мисс.</div>
+        </div>
 
-    <!-- Нижние 4 круга -->
-    <g class="hud-stroke" stroke-width="4">
-      <circle cx="516" cy="612" r="20" /><circle cx="572" cy="612" r="20" />
-      <circle cx="628" cy="612" r="20" /><circle cx="684" cy="612" r="20" />
-    </g>
+        <!-- Правая панель -->
+        <div class="col-stack right">
+          <div class="hud-card right-top">
+            <svg class="pie-svg" viewBox="0 0 80 80">
+              <circle cx="40" cy="40" r="34" fill="rgba(180,106,114,0.72)" stroke="#B46A72" stroke-width="1.5" />
+              <path d="M40,40 L40,6 A34,34 0 0,1 74,40 Z" fill="rgba(168,181,138,0.85)" />
+            </svg>
+            <div class="seg-bars">
+              <div class="seg-bar fill-rose"></div>
+              <div class="seg-bar fill-rose"></div>
+              <div class="seg-bar fill-sage"></div>
+              <div class="seg-bar fill-sage"></div>
+              <div class="seg-bar"></div>
+              <div class="seg-bar fill-sage"></div>
+            </div>
+          </div>
 
-    <!-- Центральные вращающиеся кольца и C.E.L.I.S. -->
-    <g class="ring-cw">
-      <circle cx="600" cy="336" r="196" class="hud-stroke" stroke-width="2.4" stroke-dasharray="48 16 14 16" />
-      <circle cx="600" cy="336" r="154" class="hud-stroke" stroke-width="14" stroke-dasharray="36 22" opacity="0.55" />
-    </g>
-    <g class="ring-ccw">
-      <circle cx="600" cy="336" r="176" class="hud-stroke-soft" stroke-width="2" stroke-dasharray="10 18" />
-      <circle cx="600" cy="336" r="126" class="hud-stroke" stroke-width="2.2" stroke-dasharray="70 24" />
-    </g>
-    <line x1="510" y1="312" x2="690" y2="312" class="hud-stroke" stroke-width="1.6" />
-    <line x1="510" y1="360" x2="690" y2="360" class="hud-stroke" stroke-width="1.6" />
-    <text x="600" y="336" text-anchor="middle" dominant-baseline="central" class="hud-fill" font-size="38" font-weight="800" letter-spacing="5">C.E.L.I.S.</text>
-  </svg>
+          <div class="hud-card radar-card">
+            <svg class="radar-svg" viewBox="0 0 130 130">
+              <circle cx="65" cy="65" r="56" fill="none" stroke="#B46A72" stroke-width="1.6" />
+              <circle cx="65" cy="65" r="40" fill="none" stroke="#A8B58A" stroke-width="1.2" stroke-dasharray="4 4" />
+              <circle cx="65" cy="65" r="22" fill="none" stroke="#B46A72" stroke-width="1.2" />
+              <line x1="65" y1="6" x2="65" y2="124" stroke="rgba(180,106,114,0.4)" />
+              <line x1="6" y1="65" x2="124" y2="65" stroke="rgba(180,106,114,0.4)" />
+              <g class="radar-beam">
+                <path d="M65,65 L65,9 A56,56 0 0,1 110,33 Z" fill="rgba(168,181,138,0.32)" />
+                <line x1="65" y1="65" x2="65" y2="9" stroke="#A8B58A" stroke-width="2" />
+              </g>
+            </svg>
+          </div>
 
-  <div class="card">
-    <h1>C.E.L.I.S.</h1>
-    <div class="subtitle">Celine's Everyday Life Intelligence System</div>
-    <div id="log">На связи C.E.L.I.S. Чем могу помочь, мисс?</div>
+          <div class="hud-card">
+            <div class="card-head"><span>SIGNAL</span><span>SYNC</span></div>
+            <div class="matrix-grid" id="matrixRight"></div>
+          </div>
 
-    <div class="input-row">
-      <input id="cmdInput" type="text" placeholder="Команда текстом..." autocomplete="off">
-      <button id="sendBtn" type="button">Ок</button>
+          <div class="hud-card">
+            <div class="chevrons-row" id="chevrons"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Низ HUD -->
+      <div class="hud-bottom">
+        <div class="chevrons-row" id="chevronsBottom"></div>
+        <div class="card-head" style="margin:0;"><span>CORE LINK // READY</span></div>
+        <div class="triangle-badge"></div>
+      </div>
     </div>
+  </div>
 
-    <div class="btn-wrap">
-      <button id="talkBtn" type="button" aria-label="Голос">
-        <svg width="32" height="42" viewBox="0 0 34 44" fill="none" aria-hidden="true">
-          <polygon points="17,2 32,22 17,28 2,22" fill="#FFF7E6" fill-opacity="0.95"/>
-          <polygon points="17,28 32,22 17,42 2,22" fill="#FFF7E6" fill-opacity="0.65"/>
+  <!-- Строка ввода -->
+  <div class="dock">
+    <div class="input-bar">
+      <button class="btn" id="clearBtn" title="Очистить">+</button>
+      <input id="promptInput" class="prompt-input" type="text" placeholder="Спросить C.E.L.I.S..." autocomplete="off" />
+      <button class="btn mic" id="micBtn" type="button" title="Голосовой ввод">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="22"/>
         </svg>
-        <span class="btn-label" id="btnLabel">Старт</span>
       </button>
-      <div class="hint">Для голоса нужен HTTPS (например, GitHub Pages)</div>
+      <button class="btn send" id="sendBtn" type="button" title="Отправить">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+        </svg>
+      </button>
     </div>
   </div>
 
   <script>
-    const btn = document.getElementById('talkBtn');
-    const btnLabel = document.getElementById('btnLabel');
-    const log = document.getElementById('log');
-    const cmdInput = document.getElementById('cmdInput');
+    const replyBubble = document.getElementById('replyBubble');
+    const statusPill = document.getElementById('statusPill');
+    const modeLabel = document.getElementById('modeLabel');
+    const promptInput = document.getElementById('promptInput');
     const sendBtn = document.getElementById('sendBtn');
-    const hudBg = document.getElementById('hudBg');
-    const NOTES_KEY = 'celis_notes_v1';
+    const micBtn = document.getElementById('micBtn');
+    const clearBtn = document.getElementById('clearBtn');
 
-    function pause(ms) {
-      return new Promise((resolve) => setTimeout(resolve, ms));
-    }
-
+    // Случайное обращение: 50% мисс, 30% Севинч (ударение на и), 20% мэм
     function getAddress() {
-      return Math.random() < 0.8 ? 'мисс' : 'мэм';
+      const r = Math.random();
+      if (r < 0.5) return { text: 'мисс', tts: 'мисс' };
+      if (r < 0.8) return { text: 'Севинч', tts: 'Севи́нч' };
+      return { text: 'мэм', tts: 'мэм' };
     }
 
-    function speak(text) {
-      try {
-        if (!('speechSynthesis' in window)) return;
-        window.speechSynthesis.cancel();
-        const msg = new SpeechSynthesisUtterance(text);
-        msg.lang = 'ru-RU';
-        window.speechSynthesis.speak(msg);
-      } catch {}
+    // Стартовое приветствие с учётом шансов
+    replyBubble.textContent = `Готова к работе, ${getAddress().text}.`;
+
+    // Декоративные элементы HUD
+    const histogram = document.getElementById('histogram');
+    for (let i = 0; i < 28; i++) {
+      const b = document.createElement('div');
+      b.className = 'hist-bar' + (i % 4 === 0 ? ' sage' : '');
+      b.style.height = (25 + ((i * 19) % 72)) + '%';
+      b.style.animationDelay = (i * 0.08).toFixed(2) + 's';
+      histogram.appendChild(b);
     }
 
-    function loadNotes() {
-      try { return JSON.parse(localStorage.getItem(NOTES_KEY) || '[]'); } catch { return []; }
+    const miniDots = document.getElementById('miniDots');
+    for (let i = 0; i < 8; i++) {
+      const d = document.createElement('div');
+      d.className = 'mini-dot' + (i === 4 ? ' on' : '');
+      miniDots.appendChild(d);
     }
 
-    function saveNotes(notes) {
-      try { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); } catch {}
-    }
-
-    function weatherText(code) {
-      if (code === 0) return 'ясно';
-      if ([1, 2, 3].includes(code)) return 'переменная облачность';
-      if ([45, 48].includes(code)) return 'туман';
-      if ([51, 53, 55, 61, 63, 65].includes(code)) return 'дождь';
-      if ([71, 73, 75, 77, 85, 86].includes(code)) return 'снег';
-      return 'неустойчивая погода';
-    }
-
-    async function fetchAlmatyWeather(address) {
-      const url = 'https://api.open-meteo.com/v1/forecast?latitude=43.2389&longitude=76.8897&current=temperature_2m,weather_code&timezone=Asia%2FAlmaty';
-      const res = await fetch(url);
-      const data = await res.json();
-      const temp = Math.round(data.current.temperature_2m);
-      return `В Алматы ${temp} градусов, ${weatherText(data.current.weather_code)}, ${address}.`;
-    }
-
-    async function handleCommand(userText) {
-      const clean = (userText || '').trim();
-      if (!clean) return;
-      const lower = clean.toLowerCase();
-      const address = getAddress();
-      const waitPhrase = address === 'мэм' ? 'Подождите, мэм.' : 'Секундочку, мисс.';
-
-      hudBg.classList.add('thinking');
-      log.textContent = waitPhrase;
-      speak(waitPhrase);
-      await pause(550);
-
-      let reply = `Готово, ${address}.`;
-      if (lower.includes('привет') || lower.includes('здравствуй') || lower.includes('hello')) {
-        reply = `На связи C.E.L.I.S. Чем могу помочь, ${address}?`;
-      } else if (lower.includes('кто ты') || lower.includes('что ты')) {
-        reply = `Я C.E.L.I.S. — Celine's Everyday Life Intelligence System, ${address}.`;
-      } else if (lower.includes('время') || lower.includes('час')) {
-        const now = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-        reply = `Сейчас ${now}, ${address}.`;
-      } else if (lower.includes('погод') || lower.includes('weather')) {
-        try { reply = await fetchAlmatyWeather(address); } catch { reply = `Погода недоступна, ${address}.`; }
-      } else if (lower.startsWith('запиши ') || lower.startsWith('заметка ')) {
-        const note = clean.replace(/^(запиши|заметка)\s+/i, '').trim();
-        const notes = loadNotes();
-        notes.push(note);
-        saveNotes(notes);
-        reply = `Сохранила, ${address}.`;
-      } else if (lower === 'заметки' || lower === 'список') {
-        const notes = loadNotes();
-        reply = notes.length ? `Заметки: ${notes.join(' · ')}, ${address}.` : `Заметок нет, ${address}.`;
-      } else if (lower.includes('устал') || lower.includes('устала') || lower.includes('грустн')) {
-        reply = `Короткий перерыв или два главных пункта, ${address}.`;
+    function fillMatrix(el, count) {
+      const cells = [];
+      for (let i = 0; i < count; i++) {
+        const c = document.createElement('div');
+        c.className = 'm-cell';
+        el.appendChild(c);
+        cells.push(c);
       }
-
-      hudBg.classList.remove('thinking');
-      log.textContent = reply;
-      speak(reply);
+      return cells;
     }
 
-    function submitText() {
-      const value = cmdInput.value;
-      cmdInput.value = '';
-      handleCommand(value);
+    const mLeft = fillMatrix(document.getElementById('matrixGrid'), 42);
+    const mRight = fillMatrix(document.getElementById('matrixRight'), 28);
+
+    setInterval(() => {
+      [...mLeft, ...mRight].forEach(c => {
+        const r = Math.random();
+        c.className = 'm-cell' + (r > 0.72 ? ' rose' : r > 0.54 ? ' sage' : '');
+      });
+    }, 650);
+
+    function fillChevrons(el, n) {
+      for (let i = 0; i < n; i++) {
+        const s = document.createElement('span');
+        s.textContent = '›';
+        s.style.animationDelay = (i * 0.09).toFixed(2) + 's';
+        el.appendChild(s);
+      }
+    }
+    fillChevrons(document.getElementById('chevrons'), 14);
+    fillChevrons(document.getElementById('chevronsBottom'), 10);
+
+    // Живые проценты
+    const pctA = document.getElementById('pctA');
+    const pctB = document.getElementById('pctB');
+    const pctC = document.getElementById('pctC');
+    setInterval(() => {
+      pctA.textContent = (25 + Math.floor(Math.random() * 14)) + '%';
+      pctB.textContent = (55 + Math.floor(Math.random() * 15)) + '%';
+      pctC.textContent = (82 + Math.floor(Math.random() * 15)) + '%';
+    }, 1800);
+
+    // Подготовка текста только для голоса (на экране остаётся C.E.L.I.S)
+    function prepareSpeech(text) {
+      return text
+        .replace(/c\.e\.l\.i\.s\.?/gi, 'Сэлис')
+        .replace(/\bcelis\b/gi, 'Сэлис')
+        .replace(/c\.i\.w\.s\.?/gi, 'Сивс');
     }
 
-    sendBtn.addEventListener('click', submitText);
-    cmdInput.addEventListener('keydown', (e) => {
+    // Озвучка
+    function speak(text) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(prepareSpeech(text));
+      u.lang = 'ru-RU';
+      u.pitch = 1.12;
+      u.rate = 1.04;
+      const voices = window.speechSynthesis.getVoices();
+      const ru = voices.find(v => v.lang.startsWith('ru') && v.name.includes('Google'))
+              || voices.find(v => v.lang.startsWith('ru'));
+      if (ru) u.voice = ru;
+      window.speechSynthesis.speak(u);
+    }
+
+    // Логика ответов без повтора вопроса
+    let timer = null;
+    function handleCommand(raw) {
+      const text = raw.trim();
+      if (!text) return;
+      if (timer) clearTimeout(timer);
+
+      const addr = getAddress();
+
+      document.body.classList.add('thinking');
+      statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: PROCESSING';
+      modeLabel.textContent = 'THINKING';
+      replyBubble.textContent = `Принято, ${addr.text}. Секундочку...`;
+      speak(`Принято, ${addr.tts}.`);
+
+      timer = setTimeout(() => {
+        const ans = getAnswer(text.toLowerCase(), addr);
+        document.body.classList.remove('thinking');
+        statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: ONLINE';
+        modeLabel.textContent = 'AI ACTIVE';
+        replyBubble.textContent = ans.text;
+        speak(ans.tts);
+      }, 950);
+    }
+
+    function getAnswer(q, addr) {
+      if (q.includes('привет') || q.includes('здравствуй')) {
+        return {
+          text: `Здравствуйте, ${addr.text}. Чем могу помочь?`,
+          tts: `Здравствуйте, ${addr.tts}. Чем могу помочь?`
+        };
+      }
+      if (q.includes('кто ты') || q.includes('как тебя зовут')) {
+        return {
+          text: 'Я C.E.L.I.S — ваша личная система.',
+          tts: 'Я Сэлис — ваша личная система.'
+        };
+      }
+      if (q.includes('время') || q.includes('который час')) {
+        const t = 'Сейчас ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) + '.';
+        return { text: t, tts: t };
+      }
+      if (q.includes('дважды два') || q.includes('2*2') || q.includes('2x2') || q.includes('2х2')) {
+        return { text: 'Четыре.', tts: 'Четыре.' };
+      }
+      return {
+        text: `Я пока учусь, ${addr.text}. Когда подключите живой ИИ, смогу ответить на что угодно.`,
+        tts: `Я пока учусь, ${addr.tts}. Когда подключите живой ИИ, смогу ответить на что угодно.`
+      };
+    }
+
+    sendBtn.addEventListener('click', () => {
+      handleCommand(promptInput.value);
+      promptInput.value = '';
+    });
+
+    promptInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
-        e.preventDefault();
-        submitText();
+        handleCommand(promptInput.value);
+        promptInput.value = '';
       }
     });
 
+    clearBtn.addEventListener('click', () => {
+      promptInput.value = '';
+      replyBubble.textContent = `Готова к работе, ${getAddress().text}.`;
+    });
+
+    // Голосовой ввод с понятной диагностикой
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
     let isListening = false;
 
-    function resetBtn() {
-      isListening = false;
-      btn.classList.remove('listening');
-      btnLabel.textContent = 'Старт';
-    }
-
     if (SpeechRecognition) {
-      try {
-        recognition = new SpeechRecognition();
-        recognition.lang = 'ru-RU';
-        recognition.interimResults = false;
-        recognition.onstart = () => {
-          isListening = true;
-          btn.classList.add('listening');
-          btnLabel.textContent = 'Стоп';
-          log.textContent = `Слушаю, ${getAddress()}.`;
-        };
-        recognition.onresult = (event) => {
-          const text = event.results?.[0]?.[0]?.transcript || '';
-          handleCommand(text);
-        };
-        recognition.onerror = (event) => {
-          resetBtn();
-          log.textContent = `Голос недоступен (${event.error}), ${getAddress()}.`;
-        };
-        recognition.onend = resetBtn;
-      } catch {
-        recognition = null;
-      }
-    }
+      recognition = new SpeechRecognition();
+      recognition.lang = 'ru-RU';
+      recognition.interimResults = false;
 
-    btn.addEventListener('click', () => {
-      if (!recognition) {
-        log.textContent = `Голосовой ввод недоступен, ${getAddress()}.`;
-        return;
-      }
-      if (isListening) {
-        recognition.stop();
-        resetBtn();
-      } else {
-        try {
-          recognition.start();
-        } catch {
-          resetBtn();
-          log.textContent = `Повтори запуск, ${getAddress()}.`;
+      recognition.onstart = () => {
+        isListening = true;
+        micBtn.classList.add('active');
+        document.body.classList.add('listening');
+        modeLabel.textContent = 'LISTENING';
+        replyBubble.textContent = `Слушаю вас, ${getAddress().text}...`;
+      };
+
+      recognition.onend = () => {
+        isListening = false;
+        micBtn.classList.remove('active');
+        document.body.classList.remove('listening');
+        if (!document.body.classList.contains('thinking')) {
+          modeLabel.textContent = 'AI ACTIVE';
         }
-      }
-    });
+      };
 
-    document.addEventListener('visibilitychange', () => {
-      document.body.classList.toggle('paused', document.hidden);
-    });
+      recognition.onerror = (e) => {
+        isListening = false;
+        micBtn.classList.remove('active');
+        document.body.classList.remove('listening');
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          replyBubble.textContent = 'Нет доступа к микрофону. Откройте C.E.L.I.S по HTTPS в Chrome.';
+        } else {
+          replyBubble.textContent = `Голос недоступен в этом режиме, ${getAddress().text}. Используйте ввод текстом.`;
+        }
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        handleCommand(transcript);
+      };
+
+      micBtn.addEventListener('click', () => {
+        if (window.location.protocol === 'file:') {
+          replyBubble.textContent = 'В локальном предпросмотре микрофон отключён — проверьте на GitHub Pages.';
+          return;
+        }
+        try {
+          if (isListening) recognition.stop();
+          else recognition.start();
+        } catch (err) {
+          replyBubble.textContent = `Не удалось запустить микрофон, ${getAddress().text}.`;
+        }
+      });
+    } else {
+      micBtn.addEventListener('click', () => {
+        replyBubble.textContent = 'Этот браузер не поддерживает голосовой ввод.';
+      });
+    }
   </script>
 </body>
 </html>
