@@ -747,6 +747,8 @@
   </div>
 
   <script>
+    const WORKER_URL = 'https://celis-brain.sevinch-khudoyberdieva28.workers.dev/';
+
     const replyBubble = document.getElementById('replyBubble');
     const statusPill = document.getElementById('statusPill');
     const modeLabel = document.getElementById('modeLabel');
@@ -830,7 +832,8 @@
         .replace(/c\.e\.l\.i\.s\.?/gi, 'Селис')
         .replace(/\bcelis\b/gi, 'Селис')
         .replace(/сэлис/gi, 'Селис')
-        .replace(/c\.i\.w\.s\.?/gi, 'Сивс');
+        .replace(/севинч/gi, 'Севи́нч')
+        .replace(/[*_`#]/g, '');
     }
 
     let voicesCache = [];
@@ -851,75 +854,91 @@
           || null;
     }
 
+    let speechEpoch = 0;
+    let isSpeaking = false;
+
     function stopSpeaking() {
+      speechEpoch += 1;
+      isSpeaking = false;
       if (!('speechSynthesis' in window)) return;
       try {
         window.speechSynthesis.cancel();
       } catch (_) {}
     }
 
-    // Озвучка
     function speak(text) {
       if (!('speechSynthesis' in window)) return;
       stopSpeaking();
+      const epoch = speechEpoch;
       const u = new SpeechSynthesisUtterance(prepareSpeech(text));
       u.lang = 'ru-RU';
       u.pitch = 1.15;
       u.rate = 1.04;
       const voice = pickRussianVoice();
       if (voice) u.voice = voice;
+
+      u.onstart = () => {
+        if (epoch === speechEpoch) isSpeaking = true;
+      };
+      u.onend = u.onerror = () => {
+        if (epoch === speechEpoch) isSpeaking = false;
+      };
+
       window.speechSynthesis.speak(u);
     }
 
-    // Логика ответов без повтора вопроса
-    let timer = null;
-    function handleCommand(raw) {
+    // Запрос к живому ИИ через Cloudflare Worker
+    let requestEpoch = 0;
+    let activeController = null;
+
+    async function handleCommand(raw) {
       const text = raw.trim();
       if (!text) return;
-      if (timer) clearTimeout(timer);
+
+      stopSpeaking();
+      if (activeController) {
+        try { activeController.abort(); } catch (_) {}
+      }
+      activeController = new AbortController();
+      const epoch = ++requestEpoch;
 
       const addr = getAddress();
 
       document.body.classList.add('thinking');
       statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: PROCESSING';
       modeLabel.textContent = 'THINKING';
-      replyBubble.textContent = `Принято, ${addr.text}. Секундочку...`;
-      speak(`Принято, ${addr.tts}.`);
+      replyBubble.textContent = `Принято, ${addr.text}. Думаю...`;
 
-      timer = setTimeout(() => {
-        const ans = getAnswer(text.toLowerCase(), addr);
+      try {
+        const res = await fetch(WORKER_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: activeController.signal,
+          body: JSON.stringify({ prompt: text, address: addr.text })
+        });
+
+        const data = await res.json();
+        if (epoch !== requestEpoch) return;
+
+        const reply = (data && data.reply)
+          ? String(data.reply).trim()
+          : `Не удалось получить ответ, ${addr.text}.`;
+
         document.body.classList.remove('thinking');
         statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: ONLINE';
         modeLabel.textContent = 'AI ACTIVE';
-        replyBubble.textContent = ans.text;
-        speak(ans.tts);
-      }, 950);
-    }
-
-    function getAnswer(q, addr) {
-      if (q.includes('привет') || q.includes('здравствуй')) {
-        return {
-          text: `Здравствуйте, ${addr.text}. Чем могу помочь?`,
-          tts: `Здравствуйте, ${addr.tts}. Чем могу помочь?`
-        };
+        replyBubble.textContent = reply;
+        speak(reply);
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        if (epoch !== requestEpoch) return;
+        document.body.classList.remove('thinking');
+        statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: ONLINE';
+        modeLabel.textContent = 'AI ACTIVE';
+        const msg = `Связь с сервером прервалась, ${addr.text}.`;
+        replyBubble.textContent = msg;
+        speak(msg);
       }
-      if (q.includes('кто ты') || q.includes('как тебя зовут')) {
-        return {
-          text: 'Я C.E.L.I.S — ваша личная система.',
-          tts: 'Я Селис — ваша личная система.'
-        };
-      }
-      if (q.includes('время') || q.includes('который час')) {
-        const t = 'Сейчас ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) + '.';
-        return { text: t, tts: t };
-      }
-      if (q.includes('дважды два') || q.includes('2*2') || q.includes('2x2') || q.includes('2х2')) {
-        return { text: 'Четыре.', tts: 'Четыре.' };
-      }
-      return {
-        text: `Я пока учусь, ${addr.text}. Когда подключите живой ИИ, смогу ответить на что угодно.`,
-        tts: `Я пока учусь, ${addr.tts}. Когда подключите живой ИИ, смогу ответить на что угодно.`
-      };
     }
 
     sendBtn.addEventListener('click', () => {
@@ -935,14 +954,20 @@
     });
 
     clearBtn.addEventListener('click', () => {
+      stopSpeaking();
+      if (activeController) {
+        try { activeController.abort(); } catch (_) {}
+      }
       promptInput.value = '';
       replyBubble.textContent = `Готова к работе, ${getAddress().text}.`;
     });
 
-    // Голосовой ввод с мгновенным прерыванием озвучки
+    // Голосовой ввод с защитой от перебивания и «эха»
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
     let isListening = false;
+    let micStartTimer = null;
+    let ignoreNextResult = false;
 
     if (SpeechRecognition) {
       recognition = new SpeechRecognition();
@@ -950,7 +975,7 @@
       recognition.interimResults = false;
 
       recognition.onstart = () => {
-        stopSpeaking();
+        ignoreNextResult = false;
         isListening = true;
         micBtn.classList.add('active');
         document.body.classList.add('listening');
@@ -971,6 +996,7 @@
         isListening = false;
         micBtn.classList.remove('active');
         document.body.classList.remove('listening');
+        if (e.error === 'aborted') return;
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
           replyBubble.textContent = 'Нет доступа к микрофону. Откройте C.E.L.I.S по HTTPS в Chrome.';
         } else {
@@ -979,28 +1005,50 @@
       };
 
       recognition.onresult = (event) => {
+        if (ignoreNextResult || isSpeaking) return;
         const transcript = event.results[0][0].transcript;
         handleCommand(transcript);
       };
 
       micBtn.addEventListener('click', () => {
-        stopSpeaking();
-        if (timer) {
-          clearTimeout(timer);
-          timer = null;
+        if (micStartTimer) {
+          clearTimeout(micStartTimer);
+          micStartTimer = null;
+        }
+
+        // Отменяем текущий запрос к ИИ и жёстко глушим голос
+        requestEpoch += 1;
+        if (activeController) {
+          try { activeController.abort(); } catch (_) {}
         }
         document.body.classList.remove('thinking');
+        statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: ONLINE';
+
+        const wasSpeaking = isSpeaking;
+        stopSpeaking();
 
         if (window.location.protocol === 'file:') {
           replyBubble.textContent = 'В локальном предпросмотре микрофон отключён — проверьте на GitHub Pages.';
           return;
         }
-        try {
-          if (isListening) recognition.stop();
-          else recognition.start();
-        } catch (err) {
-          replyBubble.textContent = `Не удалось запустить микрофон, ${getAddress().text}.`;
+
+        if (isListening) {
+          ignoreNextResult = true;
+          try { recognition.stop(); } catch (_) {}
+          return;
         }
+
+        // Небольшая пауза после остановки речи, чтобы микрофон не записал хвост фразы
+        const delay = wasSpeaking ? 240 : 0;
+        ignoreNextResult = true;
+        micStartTimer = setTimeout(() => {
+          ignoreNextResult = false;
+          try {
+            recognition.start();
+          } catch (err) {
+            replyBubble.textContent = `Не удалось запустить микрофон, ${getAddress().text}.`;
+          }
+        }, delay);
       });
     } else {
       micBtn.addEventListener('click', () => {
