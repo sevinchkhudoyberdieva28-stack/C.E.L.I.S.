@@ -748,6 +748,7 @@
 
   <script>
     const WORKER_URL = 'https://celis-brain.sevinch-khudoyberdieva28.workers.dev/';
+    const REQUEST_TIMEOUT_MS = 12000;
 
     const replyBubble = document.getElementById('replyBubble');
     const statusPill = document.getElementById('statusPill');
@@ -887,22 +888,52 @@
       window.speechSynthesis.speak(u);
     }
 
-    // Запрос к живому ИИ через Cloudflare Worker
+    // Запрос к живому ИИ через Cloudflare Worker с жёстким таймаутом
     let requestEpoch = 0;
     let activeController = null;
+    let activeTimeoutId = null;
+
+    function abortPendingRequest(resetUi = false) {
+      if (activeTimeoutId) {
+        clearTimeout(activeTimeoutId);
+        activeTimeoutId = null;
+      }
+      if (activeController) {
+        try { activeController.abort(); } catch (_) {}
+        activeController = null;
+      }
+      if (resetUi) {
+        document.body.classList.remove('thinking');
+        statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: ONLINE';
+        modeLabel.textContent = 'AI ACTIVE';
+      }
+    }
+
+    function setOnlineState(reply, shouldSpeak = true) {
+      document.body.classList.remove('thinking');
+      statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: ONLINE';
+      modeLabel.textContent = 'AI ACTIVE';
+      replyBubble.textContent = reply;
+      if (shouldSpeak) speak(reply);
+    }
 
     async function handleCommand(raw) {
       const text = raw.trim();
       if (!text) return;
 
       stopSpeaking();
-      if (activeController) {
-        try { activeController.abort(); } catch (_) {}
-      }
-      activeController = new AbortController();
-      const epoch = ++requestEpoch;
+      abortPendingRequest(false);
 
+      const controller = new AbortController();
+      activeController = controller;
+      const epoch = ++requestEpoch;
       const addr = getAddress();
+
+      let timedOut = false;
+      activeTimeoutId = setTimeout(() => {
+        timedOut = true;
+        try { controller.abort(); } catch (_) {}
+      }, REQUEST_TIMEOUT_MS);
 
       document.body.classList.add('thinking');
       statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: PROCESSING';
@@ -913,31 +944,44 @@
         const res = await fetch(WORKER_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          signal: activeController.signal,
+          signal: controller.signal,
           body: JSON.stringify({ prompt: text, address: addr.text })
         });
 
-        const data = await res.json();
+        const rawBody = await res.text();
         if (epoch !== requestEpoch) return;
+
+        let data = null;
+        try { data = JSON.parse(rawBody); } catch (_) {}
 
         const reply = (data && data.reply)
           ? String(data.reply).trim()
-          : `Не удалось получить ответ, ${addr.text}.`;
+          : (rawBody
+              ? `Ответ сервера (${res.status}): ${rawBody.slice(0, 140)}`
+              : `Не удалось получить ответ, ${addr.text}.`);
 
-        document.body.classList.remove('thinking');
-        statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: ONLINE';
-        modeLabel.textContent = 'AI ACTIVE';
-        replyBubble.textContent = reply;
-        speak(reply);
+        setOnlineState(reply, true);
       } catch (err) {
-        if (err && err.name === 'AbortError') return;
         if (epoch !== requestEpoch) return;
-        document.body.classList.remove('thinking');
-        statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: ONLINE';
-        modeLabel.textContent = 'AI ACTIVE';
-        const msg = `Связь с сервером прервалась, ${addr.text}.`;
-        replyBubble.textContent = msg;
-        speak(msg);
+
+        if (timedOut || (err && err.name === 'AbortError')) {
+          if (timedOut) {
+            setOnlineState(`Сервер не ответил за 12 секунд, ${addr.text}. Попробуй ещё раз.`, true);
+          } else {
+            abortPendingRequest(true);
+          }
+          return;
+        }
+
+        setOnlineState(`Связь с сервером прервалась, ${addr.text}.`, true);
+      } finally {
+        if (epoch === requestEpoch) {
+          if (activeTimeoutId) {
+            clearTimeout(activeTimeoutId);
+            activeTimeoutId = null;
+          }
+          activeController = null;
+        }
       }
     }
 
@@ -954,10 +998,9 @@
     });
 
     clearBtn.addEventListener('click', () => {
+      requestEpoch += 1;
       stopSpeaking();
-      if (activeController) {
-        try { activeController.abort(); } catch (_) {}
-      }
+      abortPendingRequest(true);
       promptInput.value = '';
       replyBubble.textContent = `Готова к работе, ${getAddress().text}.`;
     });
@@ -1018,11 +1061,7 @@
 
         // Отменяем текущий запрос к ИИ и жёстко глушим голос
         requestEpoch += 1;
-        if (activeController) {
-          try { activeController.abort(); } catch (_) {}
-        }
-        document.body.classList.remove('thinking');
-        statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: ONLINE';
+        abortPendingRequest(true);
 
         const wasSpeaking = isSpeaking;
         stopSpeaking();
