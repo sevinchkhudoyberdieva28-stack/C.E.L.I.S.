@@ -1,6 +1,6 @@
 {
-  "name": "C.E.L.I.S.",
-  "short_name": "CELIS",
+  "name": "C.E.L.I.S",
+  "short_name": "C.E.L.I.S",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
