@@ -749,6 +749,7 @@
   <script>
     const WORKER_URL = 'https://celis-brain.sevinch-khudoyberdieva28.workers.dev/';
     const REQUEST_TIMEOUT_MS = 12000;
+    const TTS_TIMEOUT_MS = 15000;
 
     const replyBubble = document.getElementById('replyBubble');
     const statusPill = document.getElementById('statusPill');
@@ -758,7 +759,6 @@
     const micBtn = document.getElementById('micBtn');
     const clearBtn = document.getElementById('clearBtn');
 
-    // Случайное обращение: 50% мисс, 30% Севинч (ударение на и), 20% мэм
     function getAddress() {
       const r = Math.random();
       if (r < 0.5) return { text: 'мисс', tts: 'мисс' };
@@ -767,6 +767,41 @@
     }
 
     replyBubble.textContent = `Готова к работе, ${getAddress().text}.`;
+
+    // Wake Lock: держим экран во время активной задачи, отпускаем для 30s таймаута
+    let wakeLock = null;
+    let wakeHolders = 0;
+
+    async function requestWakeLock() {
+      wakeHolders += 1;
+      if (!('wakeLock' in navigator)) return;
+      if (document.visibilityState !== 'visible') return;
+      if (wakeLock) return;
+      try {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => {
+          wakeLock = null;
+        });
+      } catch (_) {}
+    }
+
+    async function releaseWakeLock(force = false) {
+      wakeHolders = force ? 0 : Math.max(0, wakeHolders - 1);
+      if (wakeHolders > 0 || !wakeLock) return;
+      try {
+        await wakeLock.release();
+      } catch (_) {}
+      wakeLock = null;
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && wakeHolders > 0 && !wakeLock) {
+        navigator.wakeLock?.request('screen').then(wl => {
+          wakeLock = wl;
+          wl.addEventListener('release', () => { wakeLock = null; });
+        }).catch(() => {});
+      }
+    });
 
     // Декоративные элементы HUD
     const histogram = document.getElementById('histogram');
@@ -827,14 +862,15 @@
       pctC.textContent = (82 + Math.floor(Math.random() * 15)) + '%';
     }, 1800);
 
-    // Подготовка текста только для голоса (на экране остаётся C.E.L.I.S)
     function prepareSpeech(text) {
       return text
+        .replace(/\[Диагностика TTS:[\s\S]*$/i, '')
         .replace(/c\.e\.l\.i\.s\.?/gi, 'Селис')
         .replace(/\bcelis\b/gi, 'Селис')
         .replace(/сэлис/gi, 'Селис')
         .replace(/севинч/gi, 'Севи́нч')
-        .replace(/[*_`#]/g, '');
+        .replace(/[*_`#]/g, '')
+        .trim();
     }
 
     let voicesCache = [];
@@ -857,21 +893,50 @@
 
     let speechEpoch = 0;
     let isSpeaking = false;
+    let activeAudio = null;
+    let activeAudioUrl = null;
+    let activeTtsController = null;
+    let activeWakeHeldBySpeech = false;
+
+    function releaseSpeechWake() {
+      if (activeWakeHeldBySpeech) {
+        activeWakeHeldBySpeech = false;
+        releaseWakeLock();
+      }
+    }
 
     function stopSpeaking() {
       speechEpoch += 1;
       isSpeaking = false;
-      if (!('speechSynthesis' in window)) return;
-      try {
-        window.speechSynthesis.cancel();
-      } catch (_) {}
+      if (activeTtsController) {
+        try { activeTtsController.abort(); } catch (_) {}
+        activeTtsController = null;
+      }
+      if (activeAudio) {
+        try {
+          activeAudio.pause();
+          activeAudio.src = '';
+        } catch (_) {}
+        activeAudio = null;
+      }
+      if (activeAudioUrl) {
+        try { URL.revokeObjectURL(activeAudioUrl); } catch (_) {}
+        activeAudioUrl = null;
+      }
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (_) {}
+      }
+      releaseSpeechWake();
     }
 
-    function speak(text) {
-      if (!('speechSynthesis' in window)) return;
-      stopSpeaking();
-      const epoch = speechEpoch;
-      const u = new SpeechSynthesisUtterance(prepareSpeech(text));
+    function speakFallback(cleanText, epoch, reasonLabel) {
+      modeLabel.textContent = reasonLabel;
+      if (!('speechSynthesis' in window)) {
+        isSpeaking = false;
+        releaseSpeechWake();
+        return;
+      }
+      const u = new SpeechSynthesisUtterance(cleanText);
       u.lang = 'ru-RU';
       u.pitch = 1.15;
       u.rate = 1.04;
@@ -882,10 +947,99 @@
         if (epoch === speechEpoch) isSpeaking = true;
       };
       u.onend = u.onerror = () => {
-        if (epoch === speechEpoch) isSpeaking = false;
+        if (epoch === speechEpoch) {
+          isSpeaking = false;
+          releaseSpeechWake();
+        }
       };
 
-      window.speechSynthesis.speak(u);
+      try {
+        window.speechSynthesis.speak(u);
+      } catch (_) {
+        isSpeaking = false;
+        releaseSpeechWake();
+      }
+    }
+
+    async function speak(text) {
+      const cleanText = prepareSpeech(text);
+      if (!cleanText) return;
+
+      stopSpeaking();
+      const epoch = ++speechEpoch;
+      activeWakeHeldBySpeech = true;
+      await requestWakeLock();
+
+      modeLabel.textContent = 'TTS: FISH...';
+
+      const controller = new AbortController();
+      activeTtsController = controller;
+      const timer = setTimeout(() => {
+        try { controller.abort(); } catch (_) {}
+      }, TTS_TIMEOUT_MS);
+
+      try {
+        const res = await fetch(WORKER_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({ action: 'tts', text: cleanText.slice(0, 750) })
+        });
+        clearTimeout(timer);
+        if (epoch !== speechEpoch) return;
+
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok || !contentType.includes('audio')) {
+          speakFallback(cleanText, epoch, `TTS: FB ${res.status}`);
+          return;
+        }
+
+        const blob = await res.blob();
+        if (epoch !== speechEpoch) return;
+        if (!blob || blob.size < 256) {
+          speakFallback(cleanText, epoch, 'TTS: FB EMPTY');
+          return;
+        }
+
+        const url = URL.createObjectURL(blob);
+        activeAudioUrl = url;
+        const audio = new Audio(url);
+        activeAudio = audio;
+
+        const modelTag = (res.headers.get('x-tts-model') || 'fish').toUpperCase();
+        modeLabel.textContent = `TTS: ${modelTag}`;
+
+        audio.onplay = () => {
+          if (epoch === speechEpoch) isSpeaking = true;
+        };
+        audio.onended = () => {
+          if (epoch === speechEpoch) {
+            isSpeaking = false;
+            stopSpeaking();
+            modeLabel.textContent = 'AI ACTIVE';
+          }
+        };
+        audio.onerror = () => {
+          if (epoch === speechEpoch) {
+            isSpeaking = false;
+            if (activeAudioUrl) {
+              try { URL.revokeObjectURL(activeAudioUrl); } catch (_) {}
+              activeAudioUrl = null;
+            }
+            activeAudio = null;
+            speakFallback(cleanText, epoch, 'TTS: AUDIO ERR');
+          }
+        };
+
+        await audio.play();
+      } catch (err) {
+        clearTimeout(timer);
+        if (epoch !== speechEpoch) return;
+        const reason = err?.name === 'NotAllowedError' ? 'TTS: AUTOPLAY' : 'TTS: FB NET';
+        speakFallback(cleanText, epoch, reason);
+      } finally {
+        if (activeTtsController === controller) activeTtsController = null;
+      }
     }
 
     // Запрос к живому ИИ через Cloudflare Worker с жёстким таймаутом
@@ -928,6 +1082,8 @@
       activeController = controller;
       const epoch = ++requestEpoch;
       const addr = getAddress();
+
+      await requestWakeLock();
 
       let timedOut = false;
       activeTimeoutId = setTimeout(() => {
@@ -982,6 +1138,7 @@
           }
           activeController = null;
         }
+        releaseWakeLock();
       }
     }
 
@@ -1001,6 +1158,7 @@
       requestEpoch += 1;
       stopSpeaking();
       abortPendingRequest(true);
+      releaseWakeLock(true);
       promptInput.value = '';
       replyBubble.textContent = `Готова к работе, ${getAddress().text}.`;
     });
@@ -1011,6 +1169,14 @@
     let isListening = false;
     let micStartTimer = null;
     let ignoreNextResult = false;
+    let micWakeHeld = false;
+
+    function releaseMicWake() {
+      if (micWakeHeld) {
+        micWakeHeld = false;
+        releaseWakeLock();
+      }
+    }
 
     if (SpeechRecognition) {
       recognition = new SpeechRecognition();
@@ -1030,7 +1196,8 @@
         isListening = false;
         micBtn.classList.remove('active');
         document.body.classList.remove('listening');
-        if (!document.body.classList.contains('thinking')) {
+        releaseMicWake();
+        if (!document.body.classList.contains('thinking') && !isSpeaking) {
           modeLabel.textContent = 'AI ACTIVE';
         }
       };
@@ -1039,6 +1206,7 @@
         isListening = false;
         micBtn.classList.remove('active');
         document.body.classList.remove('listening');
+        releaseMicWake();
         if (e.error === 'aborted') return;
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
           replyBubble.textContent = 'Нет доступа к микрофону. Откройте C.E.L.I.S по HTTPS в Chrome.';
@@ -1053,13 +1221,12 @@
         handleCommand(transcript);
       };
 
-      micBtn.addEventListener('click', () => {
+      micBtn.addEventListener('click', async () => {
         if (micStartTimer) {
           clearTimeout(micStartTimer);
           micStartTimer = null;
         }
 
-        // Отменяем текущий запрос к ИИ и жёстко глушим голос
         requestEpoch += 1;
         abortPendingRequest(true);
 
@@ -1077,7 +1244,9 @@
           return;
         }
 
-        // Небольшая пауза после остановки речи, чтобы микрофон не записал хвост фразы
+        micWakeHeld = true;
+        await requestWakeLock();
+
         const delay = wasSpeaking ? 240 : 0;
         ignoreNextResult = true;
         micStartTimer = setTimeout(() => {
@@ -1085,6 +1254,7 @@
           try {
             recognition.start();
           } catch (err) {
+            releaseMicWake();
             replyBubble.textContent = `Не удалось запустить микрофон, ${getAddress().text}.`;
           }
         }, delay);
