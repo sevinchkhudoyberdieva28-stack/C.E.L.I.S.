@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>C.E.L.I.S</title>
-  <link rel="manifest" href="manifest.json?v=4" />
+  <link rel="manifest" href="manifest.json?v=5" />
   <meta name="theme-color" content="#FFF7E6" />
   <style>
     :root {
@@ -39,7 +39,6 @@
       position: relative;
     }
 
-    /* Плавающий живой фон + сетка */
     .ambient-bg {
       position: fixed;
       inset: -35%;
@@ -75,7 +74,6 @@
       to { background-position: 32px 32px; }
     }
 
-    /* Основной HUD-контейнер */
     .hud-shell {
       position: relative;
       z-index: 1;
@@ -101,7 +99,6 @@
       overflow: hidden;
     }
 
-    /* Верхняя полоса HUD */
     .hud-top {
       display: grid;
       grid-template-columns: 1.2fr auto 1.1fr;
@@ -134,9 +131,7 @@
       animation: histWave 1.8s ease-in-out infinite;
     }
 
-    .hist-bar.sage {
-      background: var(--sage);
-    }
+    .hist-bar.sage { background: var(--sage); }
 
     @keyframes histWave {
       0%, 100% { transform: scaleY(0.45); opacity: 0.75; }
@@ -208,7 +203,6 @@
       50% { width: 90%; }
     }
 
-    /* Центральная сетка */
     .hud-grid {
       display: grid;
       grid-template-columns: 1.05fr 1.35fr 1.05fr;
@@ -244,7 +238,6 @@
       margin-bottom: 4px;
     }
 
-    /* 3 процента */
     .rings-row {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -283,7 +276,6 @@
       animation: spinCW 9s linear infinite;
     }
 
-    /* Матрица точек */
     .matrix-grid {
       display: grid;
       grid-template-columns: repeat(14, 1fr);
@@ -299,14 +291,12 @@
     .m-cell.rose { background: var(--rose); }
     .m-cell.sage { background: var(--sage); }
 
-    /* Пирамида / 3D блок */
     .pyramid-svg {
       width: 100%;
       height: 76px;
       display: block;
     }
 
-    /* Пульс */
     .pulse-box {
       display: grid;
       grid-template-columns: 1fr 48px;
@@ -359,7 +349,6 @@
       50% { transform: scale(1.12); opacity: 1; background: var(--rose); }
     }
 
-    /* Центр */
     .center-col {
       display: flex;
       flex-direction: column;
@@ -426,7 +415,6 @@
       box-shadow: 0 4px 14px rgba(180, 106, 114, 0.08);
     }
 
-    /* Правая колонка */
     .right-top {
       display: grid;
       grid-template-columns: 1fr 48px;
@@ -493,7 +481,6 @@
       50% { opacity: 1; color: var(--rose); }
     }
 
-    /* Нижняя полоса HUD */
     .hud-bottom {
       display: grid;
       grid-template-columns: 1fr auto 1fr;
@@ -512,7 +499,6 @@
       opacity: 0.88;
     }
 
-    /* Док ввода */
     .dock {
       position: relative;
       z-index: 2;
@@ -597,7 +583,6 @@
 
   <div class="hud-shell">
     <div class="hud-frame">
-      <!-- Верх -->
       <div class="hud-top">
         <div class="top-left">
           <div class="histogram" id="histogram"></div>
@@ -612,9 +597,7 @@
         </div>
       </div>
 
-      <!-- Центр -->
       <div class="hud-grid">
-        <!-- Левая панель -->
         <div class="col-stack left">
           <div class="hud-card rings-row">
             <div class="ring-card"><div class="ring-gauge" id="pctA">30%</div></div>
@@ -651,7 +634,6 @@
           </div>
         </div>
 
-        <!-- Центральный круг -->
         <div class="center-col">
           <div class="reactor-wrap">
             <svg class="reactor-svg" viewBox="0 0 320 320">
@@ -674,7 +656,6 @@
           <div class="reply-bubble" id="replyBubble">Готова к работе, мисс.</div>
         </div>
 
-        <!-- Правая панель -->
         <div class="col-stack right">
           <div class="hud-card right-top">
             <svg class="pie-svg" viewBox="0 0 80 80">
@@ -716,16 +697,14 @@
         </div>
       </div>
 
-      <!-- Низ HUD -->
       <div class="hud-bottom">
         <div class="chevrons-row" id="chevronsBottom"></div>
-        <div class="card-head" style="margin:0;"><span>CORE LINK // READY</span><span>BUILD: TTS-V4</span></div>
+        <div class="card-head" style="margin:0;"><span>CORE LINK // READY</span><span>BUILD: TTS-V5</span></div>
         <div class="triangle-badge"></div>
       </div>
     </div>
   </div>
 
-  <!-- Строка ввода -->
   <div class="dock">
     <div class="input-bar">
       <button class="btn" id="clearBtn" title="Очистить">+</button>
@@ -746,7 +725,6 @@
   </div>
 
   <script>
-    // Снимаем старые Service Worker и кэши, чтобы PWA не открывало прошлый index.html
     (async function purgeOldSw() {
       try {
         if ('serviceWorker' in navigator) {
@@ -781,7 +759,6 @@
 
     replyBubble.textContent = `Готова к работе, ${getAddress().text}.`;
 
-    // Wake Lock: держим экран во время активной задачи, отпускаем для системного таймаута
     let wakeLock = null;
     let wakeHolders = 0;
 
@@ -792,18 +769,14 @@
       if (wakeLock) return;
       try {
         wakeLock = await navigator.wakeLock.request('screen');
-        wakeLock.addEventListener('release', () => {
-          wakeLock = null;
-        });
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
       } catch (_) {}
     }
 
     async function releaseWakeLock(force = false) {
       wakeHolders = force ? 0 : Math.max(0, wakeHolders - 1);
       if (wakeHolders > 0 || !wakeLock) return;
-      try {
-        await wakeLock.release();
-      } catch (_) {}
+      try { await wakeLock.release(); } catch (_) {}
       wakeLock = null;
     }
 
@@ -816,7 +789,6 @@
       }
     });
 
-    // Декоративные элементы HUD
     const histogram = document.getElementById('histogram');
     for (let i = 0; i < 28; i++) {
       const b = document.createElement('div');
@@ -865,7 +837,6 @@
     fillChevrons(document.getElementById('chevrons'), 14);
     fillChevrons(document.getElementById('chevronsBottom'), 10);
 
-    // Живые проценты
     const pctA = document.getElementById('pctA');
     const pctB = document.getElementById('pctB');
     const pctC = document.getElementById('pctC');
@@ -926,10 +897,7 @@
         activeTtsController = null;
       }
       if (activeAudio) {
-        try {
-          activeAudio.pause();
-          activeAudio.src = '';
-        } catch (_) {}
+        try { activeAudio.pause(); activeAudio.src = ''; } catch (_) {}
         activeAudio = null;
       }
       if (activeAudioUrl) {
@@ -942,39 +910,6 @@
       releaseSpeechWake();
     }
 
-    function speakFallback(cleanText, epoch, reasonLabel) {
-      modeLabel.textContent = reasonLabel;
-      if (!('speechSynthesis' in window)) {
-        isSpeaking = false;
-        releaseSpeechWake();
-        return;
-      }
-      const u = new SpeechSynthesisUtterance(cleanText);
-      u.lang = 'ru-RU';
-      u.pitch = 1.15;
-      u.rate = 1.04;
-      const voice = pickRussianVoice();
-      if (voice) u.voice = voice;
-
-      u.onstart = () => {
-        if (epoch === speechEpoch) isSpeaking = true;
-      };
-      u.onend = u.onerror = () => {
-        if (epoch === speechEpoch) {
-          isSpeaking = false;
-          releaseSpeechWake();
-        }
-      };
-
-      try {
-        window.speechSynthesis.speak(u);
-      } catch (_) {
-        isSpeaking = false;
-        releaseSpeechWake();
-      }
-    }
-
-    // Кэш готовых MP3 в памяти (для мгновенного повтора коротких фраз)
     const ttsCache = new Map();
     const TTS_CACHE_LIMIT = 24;
 
@@ -987,7 +922,6 @@
       }
     }
 
-    // Делим длинный ответ на короткие куски, чтобы 1-е предложение зазвучало раньше
     function splitSpeechChunks(text) {
       const clean = text.trim();
       if (clean.length <= 140) return [clean];
@@ -997,14 +931,9 @@
       for (const p of parts) {
         const s = p.trim();
         if (!s) continue;
-        if (!buf) {
-          buf = s;
-        } else if ((buf + ' ' + s).length <= 160 && chunks.length > 0) {
-          buf += ' ' + s;
-        } else {
-          chunks.push(buf);
-          buf = s;
-        }
+        if (!buf) buf = s;
+        else if ((buf + ' ' + s).length <= 160 && chunks.length > 0) buf += ' ' + s;
+        else { chunks.push(buf); buf = s; }
       }
       if (buf) chunks.push(buf);
       return chunks.slice(0, 4);
@@ -1029,16 +958,14 @@
       }
 
       const blob = await res.blob();
-      if (!blob || blob.size < 256) {
-        throw { kind: 'empty' };
-      }
+      if (!blob || blob.size < 256) throw { kind: 'empty' };
 
       cacheTtsBlob(key, blob);
       const modelTag = (res.headers.get('x-tts-model') || 'fish').toUpperCase();
       return { blob, modelTag, fromCache: false };
     }
 
-    function playBlob(blob, epoch) {
+    function playBlob(blob, epoch, onFirstStart) {
       return new Promise((resolve, reject) => {
         if (epoch !== speechEpoch) return resolve(false);
 
@@ -1056,27 +983,54 @@
         };
 
         audio.onplay = () => {
-          if (epoch === speechEpoch) isSpeaking = true;
+          if (epoch === speechEpoch) {
+            isSpeaking = true;
+            if (onFirstStart) onFirstStart();
+          }
         };
-        audio.onended = () => {
-          cleanup();
-          resolve(true);
-        };
-        audio.onerror = () => {
-          cleanup();
-          reject({ kind: 'audio' });
-        };
+        audio.onended = () => { cleanup(); resolve(true); };
+        audio.onerror = () => { cleanup(); reject({ kind: 'audio' }); };
 
-        audio.play().catch(err => {
-          cleanup();
-          reject(err);
-        });
+        audio.play().catch(err => { cleanup(); reject(err); });
       });
     }
 
-    async function speak(text) {
-      const cleanText = prepareSpeech(text);
-      if (!cleanText) return;
+    function speakFallback(cleanText, epoch, reasonLabel, onFirstStart) {
+      modeLabel.textContent = reasonLabel;
+      if (onFirstStart) onFirstStart();
+      if (!('speechSynthesis' in window)) {
+        isSpeaking = false;
+        releaseSpeechWake();
+        return;
+      }
+      const u = new SpeechSynthesisUtterance(cleanText);
+      u.lang = 'ru-RU';
+      u.pitch = 1.15;
+      u.rate = 1.04;
+      const voice = pickRussianVoice();
+      if (voice) u.voice = voice;
+
+      u.onstart = () => { if (epoch === speechEpoch) isSpeaking = true; };
+      u.onend = u.onerror = () => {
+        if (epoch === speechEpoch) {
+          isSpeaking = false;
+          releaseSpeechWake();
+          modeLabel.textContent = 'AI ACTIVE';
+        }
+      };
+
+      try { window.speechSynthesis.speak(u); } catch (_) {
+        isSpeaking = false;
+        releaseSpeechWake();
+      }
+    }
+
+    async function speakSynced(replyText, onRevealText) {
+      const cleanText = prepareSpeech(replyText);
+      if (!cleanText) {
+        onRevealText();
+        return;
+      }
 
       stopSpeaking();
       const epoch = ++speechEpoch;
@@ -1090,7 +1044,14 @@
         try { controller.abort(); } catch (_) {}
       }, TTS_TIMEOUT_MS);
 
-      modeLabel.textContent = 'TTS: FISH...';
+      modeLabel.textContent = 'TTS: SYNC...';
+      let revealed = false;
+      const revealOnce = () => {
+        if (!revealed && epoch === speechEpoch) {
+          revealed = true;
+          onRevealText();
+        }
+      };
 
       try {
         let nextPromise = fetchTtsBlob(chunks[0], controller.signal);
@@ -1104,7 +1065,7 @@
           }
 
           modeLabel.textContent = `TTS: ${current.modelTag}`;
-          await playBlob(current.blob, epoch);
+          await playBlob(current.blob, epoch, i === 0 ? revealOnce : null);
           if (epoch !== speechEpoch) return;
         }
 
@@ -1122,39 +1083,24 @@
         else if (err?.kind === 'audio') reason = 'TTS: AUDIO ERR';
         else if (err?.name === 'NotAllowedError') reason = 'TTS: AUTOPLAY';
 
-        speakFallback(cleanText, epoch, reason);
+        speakFallback(cleanText, epoch, reason, revealOnce);
       } finally {
         if (activeTtsController === controller) activeTtsController = null;
       }
     }
 
-    // Запрос к живому ИИ через Cloudflare Worker с жёстким таймаутом
     let requestEpoch = 0;
     let activeController = null;
     let activeTimeoutId = null;
 
     function abortPendingRequest(resetUi = false) {
-      if (activeTimeoutId) {
-        clearTimeout(activeTimeoutId);
-        activeTimeoutId = null;
-      }
-      if (activeController) {
-        try { activeController.abort(); } catch (_) {}
-        activeController = null;
-      }
+      if (activeTimeoutId) { clearTimeout(activeTimeoutId); activeTimeoutId = null; }
+      if (activeController) { try { activeController.abort(); } catch (_) {} activeController = null; }
       if (resetUi) {
         document.body.classList.remove('thinking');
         statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: ONLINE';
         modeLabel.textContent = 'AI ACTIVE';
       }
-    }
-
-    function setOnlineState(reply, shouldSpeak = true) {
-      document.body.classList.remove('thinking');
-      statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: ONLINE';
-      modeLabel.textContent = 'AI ACTIVE';
-      replyBubble.textContent = reply;
-      if (shouldSpeak) speak(reply);
     }
 
     async function handleCommand(raw) {
@@ -1180,7 +1126,7 @@
       document.body.classList.add('thinking');
       statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: PROCESSING';
       modeLabel.textContent = 'THINKING';
-      replyBubble.textContent = `Принято, ${addr.text}. Думаю...`;
+      replyBubble.textContent = `Секундочку, ${addr.text}...`;
 
       try {
         const res = await fetch(WORKER_URL, {
@@ -1202,26 +1148,31 @@
               ? `Ответ сервера (${res.status}): ${rawBody.slice(0, 140)}`
               : `Не удалось получить ответ, ${addr.text}.`);
 
-        setOnlineState(reply, true);
+        document.body.classList.remove('thinking');
+        statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: ONLINE';
+        replyBubble.textContent = `Секундочку, ${addr.text}...`;
+
+        await speakSynced(reply, () => {
+          replyBubble.textContent = reply;
+        });
       } catch (err) {
         if (epoch !== requestEpoch) return;
+        document.body.classList.remove('thinking');
+        statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: ONLINE';
 
-        if (timedOut || (err && err.name === 'AbortError')) {
-          if (timedOut) {
-            setOnlineState(`Сервер не ответил за 12 секунд, ${addr.text}. Попробуй ещё раз.`, true);
-          } else {
-            abortPendingRequest(true);
-          }
+        const fallbackMsg = timedOut
+          ? `Сервер не ответил за 12 секунд, ${addr.text}. Попробуй ещё раз.`
+          : `Связь с сервером прервалась, ${addr.text}.`;
+
+        if (!timedOut && err && err.name === 'AbortError') {
+          abortPendingRequest(true);
           return;
         }
-
-        setOnlineState(`Связь с сервером прервалась, ${addr.text}.`, true);
+        replyBubble.textContent = fallbackMsg;
+        modeLabel.textContent = 'AI ACTIVE';
       } finally {
         if (epoch === requestEpoch) {
-          if (activeTimeoutId) {
-            clearTimeout(activeTimeoutId);
-            activeTimeoutId = null;
-          }
+          if (activeTimeoutId) { clearTimeout(activeTimeoutId); activeTimeoutId = null; }
           activeController = null;
         }
         releaseWakeLock();
@@ -1249,7 +1200,6 @@
       replyBubble.textContent = `Готова к работе, ${getAddress().text}.`;
     });
 
-    // Голосовой ввод с защитой от перебивания и «эха»
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
     let isListening = false;
@@ -1258,10 +1208,7 @@
     let micWakeHeld = false;
 
     function releaseMicWake() {
-      if (micWakeHeld) {
-        micWakeHeld = false;
-        releaseWakeLock();
-      }
+      if (micWakeHeld) { micWakeHeld = false; releaseWakeLock(); }
     }
 
     if (SpeechRecognition) {
@@ -1294,28 +1241,20 @@
         document.body.classList.remove('listening');
         releaseMicWake();
         if (e.error === 'aborted') return;
-        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-          replyBubble.textContent = 'Нет доступа к микрофону. Откройте C.E.L.I.S по HTTPS в Chrome.';
-        } else {
-          replyBubble.textContent = `Голос недоступен в этом режиме, ${getAddress().text}. Используйте ввод текстом.`;
-        }
+        replyBubble.textContent = (e.error === 'not-allowed' || e.error === 'service-not-allowed')
+          ? 'Нет доступа к микрофону. Откройте C.E.L.I.S по HTTPS в Chrome.'
+          : `Голос недоступен в этом режиме, ${getAddress().text}. Используйте ввод текстом.`;
       };
 
       recognition.onresult = (event) => {
         if (ignoreNextResult || isSpeaking) return;
-        const transcript = event.results[0][0].transcript;
-        handleCommand(transcript);
+        handleCommand(event.results[0][0].transcript);
       };
 
       micBtn.addEventListener('click', async () => {
-        if (micStartTimer) {
-          clearTimeout(micStartTimer);
-          micStartTimer = null;
-        }
-
+        if (micStartTimer) { clearTimeout(micStartTimer); micStartTimer = null; }
         requestEpoch += 1;
         abortPendingRequest(true);
-
         const wasSpeaking = isSpeaking;
         stopSpeaking();
 
@@ -1332,14 +1271,11 @@
 
         micWakeHeld = true;
         await requestWakeLock();
-
         const delay = wasSpeaking ? 240 : 0;
         ignoreNextResult = true;
         micStartTimer = setTimeout(() => {
           ignoreNextResult = false;
-          try {
-            recognition.start();
-          } catch (err) {
+          try { recognition.start(); } catch (_) {
             releaseMicWake();
             replyBubble.textContent = `Не удалось запустить микрофон, ${getAddress().text}.`;
           }
