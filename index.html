@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>C.E.L.I.S</title>
-  <link rel="manifest" href="manifest.json?v=3" />
+  <link rel="manifest" href="manifest.json?v=4" />
   <meta name="theme-color" content="#FFF7E6" />
   <style>
     :root {
@@ -719,7 +719,7 @@
       <!-- Низ HUD -->
       <div class="hud-bottom">
         <div class="chevrons-row" id="chevronsBottom"></div>
-        <div class="card-head" style="margin:0;"><span>CORE LINK // READY</span><span>BUILD: TTS-V3</span></div>
+        <div class="card-head" style="margin:0;"><span>CORE LINK // READY</span><span>BUILD: TTS-V4</span></div>
         <div class="triangle-badge"></div>
       </div>
     </div>
@@ -781,7 +781,7 @@
 
     replyBubble.textContent = `Готова к работе, ${getAddress().text}.`;
 
-    // Wake Lock: держим экран во время активной задачи, отпускаем для 30s таймаута
+    // Wake Lock: держим экран во время активной задачи, отпускаем для системного таймаута
     let wakeLock = null;
     let wakeHolders = 0;
 
@@ -974,6 +974,106 @@
       }
     }
 
+    // Кэш готовых MP3 в памяти (для мгновенного повтора коротких фраз)
+    const ttsCache = new Map();
+    const TTS_CACHE_LIMIT = 24;
+
+    function cacheTtsBlob(key, blob) {
+      if (ttsCache.has(key)) ttsCache.delete(key);
+      ttsCache.set(key, blob);
+      if (ttsCache.size > TTS_CACHE_LIMIT) {
+        const oldestKey = ttsCache.keys().next().value;
+        ttsCache.delete(oldestKey);
+      }
+    }
+
+    // Делим длинный ответ на короткие куски, чтобы 1-е предложение зазвучало раньше
+    function splitSpeechChunks(text) {
+      const clean = text.trim();
+      if (clean.length <= 140) return [clean];
+      const parts = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
+      const chunks = [];
+      let buf = '';
+      for (const p of parts) {
+        const s = p.trim();
+        if (!s) continue;
+        if (!buf) {
+          buf = s;
+        } else if ((buf + ' ' + s).length <= 160 && chunks.length > 0) {
+          buf += ' ' + s;
+        } else {
+          chunks.push(buf);
+          buf = s;
+        }
+      }
+      if (buf) chunks.push(buf);
+      return chunks.slice(0, 4);
+    }
+
+    async function fetchTtsBlob(chunkText, signal) {
+      const key = chunkText.toLowerCase();
+      if (ttsCache.has(key)) {
+        return { blob: ttsCache.get(key), modelTag: 'CACHE', fromCache: true };
+      }
+
+      const res = await fetch(WORKER_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal,
+        body: JSON.stringify({ action: 'tts', text: chunkText.slice(0, 750) })
+      });
+
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('audio')) {
+        throw { kind: 'http', status: res.status };
+      }
+
+      const blob = await res.blob();
+      if (!blob || blob.size < 256) {
+        throw { kind: 'empty' };
+      }
+
+      cacheTtsBlob(key, blob);
+      const modelTag = (res.headers.get('x-tts-model') || 'fish').toUpperCase();
+      return { blob, modelTag, fromCache: false };
+    }
+
+    function playBlob(blob, epoch) {
+      return new Promise((resolve, reject) => {
+        if (epoch !== speechEpoch) return resolve(false);
+
+        const url = URL.createObjectURL(blob);
+        activeAudioUrl = url;
+        const audio = new Audio(url);
+        activeAudio = audio;
+
+        const cleanup = () => {
+          if (activeAudio === audio) activeAudio = null;
+          if (activeAudioUrl === url) {
+            try { URL.revokeObjectURL(url); } catch (_) {}
+            activeAudioUrl = null;
+          }
+        };
+
+        audio.onplay = () => {
+          if (epoch === speechEpoch) isSpeaking = true;
+        };
+        audio.onended = () => {
+          cleanup();
+          resolve(true);
+        };
+        audio.onerror = () => {
+          cleanup();
+          reject({ kind: 'audio' });
+        };
+
+        audio.play().catch(err => {
+          cleanup();
+          reject(err);
+        });
+      });
+    }
+
     async function speak(text) {
       const cleanText = prepareSpeech(text);
       if (!cleanText) return;
@@ -983,72 +1083,45 @@
       activeWakeHeldBySpeech = true;
       await requestWakeLock();
 
-      modeLabel.textContent = 'TTS: FISH...';
-
+      const chunks = splitSpeechChunks(cleanText);
       const controller = new AbortController();
       activeTtsController = controller;
       const timer = setTimeout(() => {
         try { controller.abort(); } catch (_) {}
       }, TTS_TIMEOUT_MS);
 
+      modeLabel.textContent = 'TTS: FISH...';
+
       try {
-        const res = await fetch(WORKER_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-          body: JSON.stringify({ action: 'tts', text: cleanText.slice(0, 750) })
-        });
+        let nextPromise = fetchTtsBlob(chunks[0], controller.signal);
+
+        for (let i = 0; i < chunks.length; i++) {
+          const current = await nextPromise;
+          if (epoch !== speechEpoch) return;
+
+          if (i + 1 < chunks.length) {
+            nextPromise = fetchTtsBlob(chunks[i + 1], controller.signal);
+          }
+
+          modeLabel.textContent = `TTS: ${current.modelTag}`;
+          await playBlob(current.blob, epoch);
+          if (epoch !== speechEpoch) return;
+        }
+
         clearTimeout(timer);
-        if (epoch !== speechEpoch) return;
-
-        const contentType = res.headers.get('content-type') || '';
-        if (!res.ok || !contentType.includes('audio')) {
-          speakFallback(cleanText, epoch, `TTS: FB ${res.status}`);
-          return;
-        }
-
-        const blob = await res.blob();
-        if (epoch !== speechEpoch) return;
-        if (!blob || blob.size < 256) {
-          speakFallback(cleanText, epoch, 'TTS: FB EMPTY');
-          return;
-        }
-
-        const url = URL.createObjectURL(blob);
-        activeAudioUrl = url;
-        const audio = new Audio(url);
-        activeAudio = audio;
-
-        const modelTag = (res.headers.get('x-tts-model') || 'fish').toUpperCase();
-        modeLabel.textContent = `TTS: ${modelTag}`;
-
-        audio.onplay = () => {
-          if (epoch === speechEpoch) isSpeaking = true;
-        };
-        audio.onended = () => {
-          if (epoch === speechEpoch) {
-            isSpeaking = false;
-            stopSpeaking();
-            modeLabel.textContent = 'AI ACTIVE';
-          }
-        };
-        audio.onerror = () => {
-          if (epoch === speechEpoch) {
-            isSpeaking = false;
-            if (activeAudioUrl) {
-              try { URL.revokeObjectURL(activeAudioUrl); } catch (_) {}
-              activeAudioUrl = null;
-            }
-            activeAudio = null;
-            speakFallback(cleanText, epoch, 'TTS: AUDIO ERR');
-          }
-        };
-
-        await audio.play();
+        isSpeaking = false;
+        releaseSpeechWake();
+        modeLabel.textContent = 'AI ACTIVE';
       } catch (err) {
         clearTimeout(timer);
         if (epoch !== speechEpoch) return;
-        const reason = err?.name === 'NotAllowedError' ? 'TTS: AUTOPLAY' : 'TTS: FB NET';
+
+        let reason = 'TTS: FB NET';
+        if (err?.kind === 'http') reason = `TTS: FB ${err.status}`;
+        else if (err?.kind === 'empty') reason = 'TTS: FB EMPTY';
+        else if (err?.kind === 'audio') reason = 'TTS: AUDIO ERR';
+        else if (err?.name === 'NotAllowedError') reason = 'TTS: AUTOPLAY';
+
         speakFallback(cleanText, epoch, reason);
       } finally {
         if (activeTtsController === controller) activeTtsController = null;
