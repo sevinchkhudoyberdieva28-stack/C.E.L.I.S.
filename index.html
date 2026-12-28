@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>C.E.L.I.S</title>
-  <link rel="manifest" href="manifest.json" />
+  <link rel="manifest" href="manifest.json?v=3" />
   <meta name="theme-color" content="#FFF7E6" />
   <style>
     :root {
@@ -660,7 +660,6 @@
               <circle cx="160" cy="160" r="118" fill="none" stroke="#B46A72" stroke-width="6" stroke-dasharray="36 22 14 22" class="cw" />
               <circle cx="160" cy="160" r="102" fill="none" stroke="#A8B58A" stroke-width="2" stroke-dasharray="3 6" class="fast" />
               <circle cx="160" cy="160" r="84" fill="none" stroke="rgba(180,106,114,0.55)" stroke-width="1.2" />
-              <!-- Перекрестия и уголки -->
               <line x1="160" y1="0" x2="160" y2="34" stroke="#B46A72" stroke-width="2.2" />
               <line x1="160" y1="286" x2="160" y2="320" stroke="#B46A72" stroke-width="2.2" />
               <line x1="0" y1="160" x2="34" y2="160" stroke="#A8B58A" stroke-width="2.2" />
@@ -720,7 +719,7 @@
       <!-- Низ HUD -->
       <div class="hud-bottom">
         <div class="chevrons-row" id="chevronsBottom"></div>
-        <div class="card-head" style="margin:0;"><span>CORE LINK // READY</span></div>
+        <div class="card-head" style="margin:0;"><span>CORE LINK // READY</span><span>BUILD: TTS-V3</span></div>
         <div class="triangle-badge"></div>
       </div>
     </div>
@@ -747,6 +746,20 @@
   </div>
 
   <script>
+    // Снимаем старые Service Worker и кэши, чтобы PWA не открывало прошлый index.html
+    (async function purgeOldSw() {
+      try {
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(r => r.unregister()));
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+      } catch (_) {}
+    })();
+
     const WORKER_URL = 'https://celis-brain.sevinch-khudoyberdieva28.workers.dev/';
     const REQUEST_TIMEOUT_MS = 12000;
     const TTS_TIMEOUT_MS = 15000;
@@ -761,9 +774,9 @@
 
     function getAddress() {
       const r = Math.random();
-      if (r < 0.5) return { text: 'мисс', tts: 'мисс' };
-      if (r < 0.8) return { text: 'Севинч', tts: 'Севи́нч' };
-      return { text: 'мэм', tts: 'мэм' };
+      if (r < 0.7) return { text: 'мисс', tts: 'мисс' };
+      if (r < 0.85) return { text: 'мэм', tts: 'мэм' };
+      return { text: 'Севинч', tts: 'Севи́нч' };
     }
 
     replyBubble.textContent = `Готова к работе, ${getAddress().text}.`;
