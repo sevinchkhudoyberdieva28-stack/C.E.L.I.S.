@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>C.E.L.I.S</title>
-  <link rel="manifest" href="manifest.json?v=14" />
+  <link rel="manifest" href="manifest.json?v=15" />
   <meta name="theme-color" content="#FFF7E6" />
   <style>
     :root {
@@ -39,31 +39,76 @@
       pointer-events: none;
     }
 
-    /* Рабочий слой поверх фона */
-    .stage {
-      position: relative;
+    /* Живой центральный круг — строго по центру экрана */
+    .reactor-layer {
+      position: fixed;
+      left: 50%;
+      top: 48%;
+      transform: translate(-50%, -50%);
       z-index: 1;
-      width: 100%;
-      height: 100%;
-      padding: 12% 4.5% 11.5%;
-      display: grid;
-      grid-template-columns: minmax(220px, 31%) 1fr;
-      align-items: center;
-      gap: 20px;
+      pointer-events: none;
     }
 
-    /* Левая карточка ответа (как на макете) */
+    .reactor-wrap {
+      position: relative;
+      width: min(350px, 52vh, 52vw);
+      height: min(350px, 52vh, 52vw);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .reactor-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .cw { transform-origin: 50% 50%; animation: spinCW 28s linear infinite; }
+    .ccw { transform-origin: 50% 50%; animation: spinCCW 20s linear infinite; }
+    .fast { transform-origin: 50% 50%; animation: spinCW 10s linear infinite; }
+
+    body.thinking .cw { animation-duration: 4.2s; }
+    body.thinking .ccw { animation-duration: 2.8s; }
+    body.thinking .fast { animation-duration: 1.4s; }
+
+    @keyframes spinCW { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes spinCCW { from { transform: rotate(360deg); } to { transform: rotate(-360deg); } }
+
+    .reactor-label {
+      position: relative;
+      z-index: 2;
+      padding: 6px 16px;
+      border-top: 1.5px solid var(--sage);
+      border-bottom: 1.5px solid var(--sage);
+      background: rgba(255, 247, 230, 0.92);
+      font-size: clamp(22px, 3.2vw, 34px);
+      font-weight: 800;
+      letter-spacing: 3px;
+      color: var(--rose);
+    }
+
+    body.listening .reactor-label { color: var(--sage); }
+
+    /* Плавающая карточка ответа слева поверх фона */
     .reply-card {
-      background: rgba(255, 249, 238, 0.92);
-      border: 1.5px solid rgba(180, 106, 114, 0.45);
+      position: fixed;
+      left: 3.5%;
+      top: 22%;
+      z-index: 2;
+      width: min(330px, 28vw);
+      max-height: 52vh;
+      background: rgba(255, 249, 238, 0.93);
+      border: 1.5px solid rgba(180, 106, 114, 0.5);
       border-radius: 16px;
-      padding: 16px 18px;
-      max-height: 62vh;
+      padding: 15px 17px;
       display: flex;
       flex-direction: column;
       gap: 10px;
       box-shadow: 0 10px 26px rgba(180, 106, 114, 0.14);
-      backdrop-filter: blur(4px);
+      backdrop-filter: blur(5px);
     }
 
     .reply-head {
@@ -105,65 +150,13 @@
       justify-content: space-between;
     }
 
-    /* Центральный вращающийся круг */
-    .reactor-area {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 0;
-      min-height: 0;
-    }
-
-    .reactor-wrap {
-      position: relative;
-      width: min(360px, 54vh, 54vw);
-      height: min(360px, 54vh, 54vw);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .reactor-svg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      overflow: visible;
-    }
-
-    .cw { transform-origin: 50% 50%; animation: spinCW 28s linear infinite; }
-    .ccw { transform-origin: 50% 50%; animation: spinCCW 20s linear infinite; }
-    .fast { transform-origin: 50% 50%; animation: spinCW 10s linear infinite; }
-
-    body.thinking .cw { animation-duration: 4.2s; }
-    body.thinking .ccw { animation-duration: 2.8s; }
-    body.thinking .fast { animation-duration: 1.4s; }
-
-    @keyframes spinCW { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-    @keyframes spinCCW { from { transform: rotate(360deg); } to { transform: rotate(-360deg); } }
-
-    .reactor-label {
-      position: relative;
-      z-index: 2;
-      padding: 6px 16px;
-      border-top: 1.5px solid var(--sage);
-      border-bottom: 1.5px solid var(--sage);
-      background: rgba(255, 247, 230, 0.9);
-      font-size: clamp(22px, 3.4vw, 34px);
-      font-weight: 800;
-      letter-spacing: 3px;
-      color: var(--rose);
-    }
-
-    body.listening .reactor-label { color: var(--sage); }
-
-    /* Строка ввода внизу по центру */
+    /* Строка ввода снизу по центру */
     .dock {
       position: fixed;
       left: 50%;
       bottom: 2.6%;
       transform: translateX(-50%);
-      z-index: 2;
+      z-index: 3;
       width: min(560px, 56vw);
     }
 
@@ -221,12 +214,15 @@
 
     @media (max-width: 760px) {
       .hud-bg { background-size: contain; background-color: var(--bg); }
-      .stage {
-        grid-template-columns: 1fr;
-        grid-template-rows: auto 1fr;
-        padding: 14% 5% 22%;
+      .reactor-layer { top: 54%; }
+      .reactor-wrap { width: 220px; height: 220px; }
+      .reply-card {
+        left: 4vw;
+        right: 4vw;
+        top: 10%;
+        width: auto;
+        max-height: 26vh;
       }
-      .reply-card { max-height: 28vh; }
       .dock { width: 92vw; bottom: 3%; }
     }
   </style>
@@ -234,33 +230,34 @@
 <body>
   <div class="hud-bg"></div>
 
-  <main class="stage">
-    <section class="reply-card" id="replyCard">
-      <div class="reply-head">
-        <span id="statusText">ONLINE</span>
-        <button class="reply-close" id="closeReplyBtn" type="button" title="Скрыть ответ">×</button>
-      </div>
-      <div class="reply-body" id="replyBody">Готова к работе, мисс.</div>
-      <div class="reply-meta">
-        <span id="ttsStatus">TTS: IDLE</span>
-        <span id="wordCount">0 слов</span>
-      </div>
-    </section>
+  <!-- Круг строго по центру -->
+  <div class="reactor-layer">
+    <div class="reactor-wrap">
+      <svg class="reactor-svg" viewBox="0 0 320 320">
+        <circle cx="160" cy="160" r="150" fill="none" stroke="#B46A72" stroke-width="1.8" stroke-dasharray="48 14 10 14" class="cw" />
+        <circle cx="160" cy="160" r="132" fill="none" stroke="#A8B58A" stroke-width="10" stroke-dasharray="58 28" class="ccw" />
+        <circle cx="160" cy="160" r="114" fill="none" stroke="#B46A72" stroke-width="6" stroke-dasharray="36 22 14 22" class="cw" />
+        <circle cx="160" cy="160" r="98" fill="none" stroke="#A8B58A" stroke-width="2" stroke-dasharray="3 6" class="fast" />
+        <circle cx="160" cy="160" r="82" fill="none" stroke="rgba(180,106,114,0.55)" stroke-width="1.2" />
+      </svg>
+      <div class="reactor-label">C.E.L.I.S</div>
+    </div>
+  </div>
 
-    <section class="reactor-area">
-      <div class="reactor-wrap">
-        <svg class="reactor-svg" viewBox="0 0 320 320">
-          <circle cx="160" cy="160" r="150" fill="none" stroke="#B46A72" stroke-width="1.8" stroke-dasharray="48 14 10 14" class="cw" />
-          <circle cx="160" cy="160" r="132" fill="none" stroke="#A8B58A" stroke-width="10" stroke-dasharray="58 28" class="ccw" />
-          <circle cx="160" cy="160" r="114" fill="none" stroke="#B46A72" stroke-width="6" stroke-dasharray="36 22 14 22" class="cw" />
-          <circle cx="160" cy="160" r="98" fill="none" stroke="#A8B58A" stroke-width="2" stroke-dasharray="3 6" class="fast" />
-          <circle cx="160" cy="160" r="82" fill="none" stroke="rgba(180,106,114,0.55)" stroke-width="1.2" />
-        </svg>
-        <div class="reactor-label">C.E.L.I.S</div>
-      </div>
-    </section>
-  </main>
+  <!-- Карточка ответа слева поверх фона -->
+  <section class="reply-card" id="replyCard">
+    <div class="reply-head">
+      <span id="statusText">ONLINE</span>
+      <button class="reply-close" id="closeReplyBtn" type="button" title="Скрыть ответ">×</button>
+    </div>
+    <div class="reply-body" id="replyBody">Готова к работе, мисс.</div>
+    <div class="reply-meta">
+      <span id="ttsStatus">TTS: IDLE</span>
+      <span id="wordCount">0 слов</span>
+    </div>
+  </section>
 
+  <!-- Строка ввода -->
   <div class="dock">
     <div class="input-bar">
       <button class="btn" id="clearBtn" type="button" title="Очистить">+</button>
@@ -344,13 +341,20 @@
 
     function splitSpeechChunks(text) {
       const clean = text.trim();
-      if (clean.length <= 110) return [clean];
+      if (clean.length <= 105) return [clean];
       const parts = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
       const chunks = [];
       let buf = '';
       for (const p of parts) {
         const s = p.trim();
         if (!s) continue;
+        if (chunks.length === 0 && s.length > 105) {
+          const cut = s.slice(0, 105);
+          const sp = cut.lastIndexOf(' ');
+          chunks.push(sp > 40 ? cut.slice(0, sp) : cut);
+          buf = s.slice(sp > 40 ? sp + 1 : 105).trim();
+          continue;
+        }
         if (!buf) buf = s;
         else if ((buf + ' ' + s).length <= 210) buf += ' ' + s;
         else { chunks.push(buf); buf = s; }
@@ -398,7 +402,7 @@
       }
     }
 
-    function playBlob(blob, epoch) {
+    function playBlob(blob, epoch, onFirstStart) {
       return new Promise((resolve, reject) => {
         if (epoch !== speechEpoch) return resolve(false);
         const url = URL.createObjectURL(blob);
@@ -409,15 +413,21 @@
           if (activeAudio === audio) activeAudio = null;
           if (activeAudioUrl === url) { try { URL.revokeObjectURL(url); } catch (_) {} activeAudioUrl = null; }
         };
-        audio.onplay = () => { if (epoch === speechEpoch) isSpeaking = true; };
+        audio.onplay = () => {
+          if (epoch === speechEpoch) {
+            isSpeaking = true;
+            if (onFirstStart) onFirstStart();
+          }
+        };
         audio.onended = () => { cleanup(); resolve(true); };
         audio.onerror = () => { cleanup(); reject({ kind: 'audio' }); };
         audio.play().catch(err => { cleanup(); reject(err); });
       });
     }
 
-    function speakFallback(cleanText, epoch, reason) {
+    function speakFallback(cleanText, epoch, reason, onFirstStart) {
       setTtsBadge(reason);
+      if (onFirstStart) onFirstStart();
       if (!('speechSynthesis' in window)) { isSpeaking = false; return; }
       const u = new SpeechSynthesisUtterance(cleanText);
       u.lang = 'ru-RU';
@@ -425,15 +435,26 @@
       try { window.speechSynthesis.speak(u); } catch (_) { isSpeaking = false; }
     }
 
-    async function speak(text) {
-      const cleanText = prepareSpeech(text);
-      if (!cleanText) return;
+    // Синхронный старт: показываем текст ровно тогда, когда стартует звук
+    async function speakWithSyncedText(replyText, onStartReveal) {
+      const cleanText = prepareSpeech(replyText);
+      if (!cleanText) { onStartReveal(); return; }
+
       stopSpeaking();
       const epoch = ++speechEpoch;
       const chunks = splitSpeechChunks(cleanText);
       const controller = new AbortController();
       activeTtsController = controller;
       setTtsBadge('FISH...');
+
+      let revealed = false;
+      const revealOnce = () => {
+        if (!revealed && epoch === speechEpoch) {
+          revealed = true;
+          onStartReveal();
+        }
+      };
+
       let playedAnyChunk = false;
 
       try {
@@ -447,15 +468,16 @@
             if (epoch !== speechEpoch || chunkErr?.kind === 'abort') return;
             if (i + 1 < chunks.length) nextPromise = fetchTtsBlob(chunks[i + 1], controller.signal);
             if (playedAnyChunk) { setTtsBadge(`SKIP ${chunkErr?.status || 'ERR'}`); continue; }
-            speakFallback(cleanText, epoch, `FB ${chunkErr?.status || 'NET'}`);
+            speakFallback(cleanText, epoch, `FB ${chunkErr?.status || 'NET'}`, revealOnce);
             return;
           }
           if (epoch !== speechEpoch) return;
           if (i + 1 < chunks.length) nextPromise = fetchTtsBlob(chunks[i + 1], controller.signal);
           setTtsBadge(`${current.modelTag} ${i + 1}/${chunks.length}`);
-          await playBlob(current.blob, epoch);
+          await playBlob(current.blob, epoch, revealOnce);
           playedAnyChunk = true;
         }
+        revealOnce();
         isSpeaking = false;
         setTtsBadge('IDLE');
       } finally {
@@ -484,24 +506,27 @@
 
       document.body.classList.add('thinking');
       statusText.textContent = 'THINKING';
-      setReplyText(`Принято, ${addr.text}. Думаю...`);
+      setReplyText(`Принято, ${addr.text}. Готовлю ответ и голос...`);
 
       try {
         const res = await fetch(WORKER_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
-          body: JSON.stringify({ prompt: text, address: addr.text, max_tokens: 1400 })
+          body: JSON.stringify({ prompt: text, address: addr.text, max_tokens: 900 })
         });
         const rawBody = await res.text();
         if (epoch !== requestEpoch) return;
         let data = null;
         try { data = JSON.parse(rawBody); } catch (_) {}
         const reply = data?.reply ? String(data.reply).trim() : `Не удалось получить ответ, ${addr.text}.`;
-        document.body.classList.remove('thinking');
-        statusText.textContent = 'ONLINE';
-        setReplyText(reply);
-        speak(reply);
+
+        // Ждём старт озвучки, чтобы текст и голос вышли одновременно
+        await speakWithSyncedText(reply, () => {
+          document.body.classList.remove('thinking');
+          statusText.textContent = 'ONLINE';
+          setReplyText(reply);
+        });
       } catch (_) {
         if (epoch !== requestEpoch) return;
         document.body.classList.remove('thinking');
