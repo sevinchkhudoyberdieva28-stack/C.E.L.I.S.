@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>C.E.L.I.S</title>
-  <link rel="manifest" href="manifest.json?v=7" />
   <meta name="theme-color" content="#F5EBDC" />
   <style>
     :root {
@@ -14,15 +13,10 @@
       --rose-dark: #8E4F57;
       --sage: #A6B48B;
       --ink: #383333;
-      --bg-image: url("./hud-bg.png");
+      --hud-bg: url("./hud-bg-short.png?v=8"), url("./hud-bg.png?v=8");
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
     html, body {
       width: 100%;
@@ -30,10 +24,9 @@
       overflow: hidden;
       background: var(--bg);
       color: var(--rose);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-    /* Статичный фон-референс (меняется для <50 и >=50 слов) */
     .bg-layer {
       position: fixed;
       inset: 0;
@@ -41,20 +34,16 @@
       pointer-events: none;
       background-color: var(--bg);
       background-image:
-        var(--bg-image),
+        var(--hud-bg),
         linear-gradient(rgba(181, 107, 116, 0.08) 1px, transparent 1px),
         linear-gradient(90deg, rgba(166, 180, 139, 0.08) 1px, transparent 1px);
-      background-size: 100% 100%, 28px 28px, 28px 28px;
+      background-size: contain, 28px 28px, 28px 28px;
       background-position: center, 0 0, 0 0;
       background-repeat: no-repeat, repeat, repeat;
     }
 
     body.long-mode .bg-layer {
-      --bg-image: url("./hud-bg-long.png");
-    }
-
-    body.short-mode .bg-layer {
-      --bg-image: url("./hud-bg-short.png");
+      --hud-bg: url("./hud-bg-long.png?v=8"), url("./hud-bg.png?v=8");
     }
 
     .hud-layer {
@@ -64,11 +53,10 @@
       height: 100%;
       padding: 10px 14px 12px;
       display: grid;
-      grid-template-rows: 58px 1fr 54px;
+      grid-template-rows: 58px 1fr 56px;
       pointer-events: none;
     }
 
-    /* Верхняя строка: неактивные Аккаунт и Настройки + статус + батарея + дата/время */
     .top-bar {
       display: grid;
       grid-template-columns: auto 1fr auto;
@@ -76,16 +64,12 @@
       gap: 12px;
     }
 
-    .corner-stubs {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+    .corner-stubs { display: flex; align-items: center; gap: 8px; }
 
     .stub-btn {
       border: 1.5px solid rgba(181, 107, 116, 0.55);
       border-radius: 14px;
-      background: rgba(255, 250, 242, 0.88);
+      background: rgba(255, 250, 242, 0.9);
       color: var(--ink);
       padding: 6px 12px;
       font-size: 12px;
@@ -94,101 +78,60 @@
       align-items: center;
       gap: 7px;
       opacity: 0.78;
-      cursor: not-allowed;
       pointer-events: none;
       user-select: none;
     }
 
-    .stub-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--sage);
-    }
+    .stub-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sage); }
 
-    .top-center {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-    }
+    .top-center { display: flex; align-items: center; justify-content: center; gap: 10px; }
 
-    .sys-chip {
+    .sys-chip, .bat-chip {
       border: 1.4px solid rgba(181, 107, 116, 0.6);
       border-radius: 6px;
-      background: rgba(255, 250, 242, 0.9);
+      background: rgba(255, 250, 242, 0.92);
       padding: 5px 12px;
       font-size: 11px;
       font-weight: 800;
-      letter-spacing: 1px;
-      color: var(--sage);
       white-space: nowrap;
     }
 
-    .bat-chip {
-      border: 1.4px solid rgba(181, 107, 116, 0.6);
-      border-radius: 6px;
-      background: rgba(255, 250, 242, 0.9);
-      padding: 5px 10px;
-      font-size: 12px;
-      font-weight: 800;
-      color: var(--rose-dark);
-      white-space: nowrap;
-    }
+    .sys-chip { color: var(--sage); letter-spacing: 1px; }
+    .bat-chip { color: var(--rose-dark); }
 
     .top-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
       border-left: 1.5px solid rgba(181, 107, 116, 0.5);
       padding-left: 10px;
       text-align: right;
     }
 
-    .date-main {
-      font-size: 16px;
-      font-weight: 800;
-      color: var(--rose-dark);
-      line-height: 1.05;
-    }
+    .date-main { font-size: 16px; font-weight: 800; color: var(--rose-dark); line-height: 1.05; }
+    .date-sub { font-size: 10px; font-weight: 700; color: var(--sage); letter-spacing: 0.8px; }
 
-    .date-sub {
-      font-size: 10px;
-      font-weight: 700;
-      color: var(--sage);
-      letter-spacing: 0.8px;
-    }
-
-    /* Центральная сцена */
     .stage {
-      position: relative;
       display: grid;
-      grid-template-columns: minmax(280px, 43%) 1fr;
+      grid-template-columns: minmax(280px, 42%) 1fr;
       align-items: center;
-      gap: 16px;
+      gap: 18px;
       min-height: 0;
       padding: 8px 6px;
     }
 
-    /* Карточка ответа (маленькая <=50 слов, большая >=50 слов) */
     .reply-panel {
       pointer-events: auto;
       background: var(--card);
-      border: 1.8px solid rgba(181, 107, 116, 0.68);
+      border: 1.8px solid rgba(181, 107, 116, 0.72);
       border-radius: 14px;
       box-shadow: 0 8px 24px rgba(142, 79, 87, 0.12);
       padding: 14px 16px;
       position: relative;
       display: flex;
       flex-direction: column;
-      max-height: 220px;
+      max-height: 210px;
       transition: max-height 0.35s ease, height 0.35s ease;
     }
 
-    body.long-mode .reply-panel {
-      max-height: 82%;
-      height: 82%;
-    }
+    body.long-mode .reply-panel { max-height: 84%; height: 84%; }
 
     .reply-close {
       position: absolute;
@@ -202,7 +145,6 @@
       color: var(--rose-dark);
       font-size: 16px;
       font-weight: 700;
-      line-height: 1;
       cursor: pointer;
     }
 
@@ -222,21 +164,11 @@
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
       white-space: pre-wrap;
-      padding-right: 4px;
     }
 
-    body.long-mode .reply-text {
-      font-size: 16px;
-      line-height: 1.62;
-    }
+    body.long-mode .reply-text { font-size: 16px; line-height: 1.62; }
 
-    /* Реактор C.E.L.I.S — единственный анимированный элемент */
-    .reactor-zone {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 0;
-    }
+    .reactor-zone { display: flex; align-items: center; justify-content: center; min-height: 0; }
 
     .reactor-wrap {
       position: relative;
@@ -247,39 +179,14 @@
       justify-content: center;
     }
 
-    .reactor-svg {
-      width: 100%;
-      height: 100%;
-      overflow: visible;
-    }
+    .reactor-svg { width: 100%; height: 100%; overflow: visible; }
+    .ring-cw { transform-origin: 50% 50%; animation: spinCW 26s linear infinite; }
+    .ring-ccw { transform-origin: 50% 50%; animation: spinCCW 19s linear infinite; }
+    body.thinking .ring-cw { animation-duration: 4.5s; }
+    body.thinking .ring-ccw { animation-duration: 3.2s; }
 
-    .ring-cw {
-      transform-origin: 50% 50%;
-      animation: spinCW 26s linear infinite;
-    }
-
-    .ring-ccw {
-      transform-origin: 50% 50%;
-      animation: spinCCW 19s linear infinite;
-    }
-
-    body.thinking .ring-cw {
-      animation-duration: 4.5s;
-    }
-
-    body.thinking .ring-ccw {
-      animation-duration: 3.2s;
-    }
-
-    @keyframes spinCW {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-
-    @keyframes spinCCW {
-      from { transform: rotate(360deg); }
-      to { transform: rotate(-360deg); }
-    }
+    @keyframes spinCW { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes spinCCW { from { transform: rotate(360deg); } to { transform: rotate(-360deg); } }
 
     .reactor-title {
       position: absolute;
@@ -293,17 +200,9 @@
       letter-spacing: 3px;
     }
 
-    body.listening .reactor-title {
-      color: var(--sage);
-    }
+    body.listening .reactor-title { color: var(--sage); }
 
-    /* Нижняя строка ввода */
-    .dock {
-      pointer-events: auto;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-    }
+    .dock { pointer-events: auto; display: flex; justify-content: center; align-items: center; }
 
     .input-bar {
       width: min(760px, 92%);
@@ -318,39 +217,18 @@
     }
 
     .btn {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      border: none;
-      background: transparent;
-      color: var(--rose);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      font-size: 20px;
-      flex-shrink: 0;
+      width: 36px; height: 36px; border-radius: 50%; border: none;
+      background: transparent; color: var(--rose);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: 20px; flex-shrink: 0;
     }
 
-    .btn.mic.active {
-      background: var(--sage);
-      color: #FFF7E6;
-    }
-
-    .btn.send {
-      background: var(--sage);
-      color: #FFF7E6;
-    }
+    .btn.mic.active { background: var(--sage); color: #FFF7E6; }
+    .btn.send { background: var(--sage); color: #FFF7E6; }
 
     .prompt-input {
-      flex: 1;
-      min-width: 0;
-      border: none;
-      outline: none;
-      background: transparent;
-      color: var(--ink);
-      font-size: 14px;
-      padding: 4px;
+      flex: 1; min-width: 0; border: none; outline: none;
+      background: transparent; color: var(--ink); font-size: 14px; padding: 4px;
     }
   </style>
 </head>
@@ -361,8 +239,7 @@
     <header class="top-bar">
       <div class="corner-stubs">
         <button class="stub-btn" type="button" disabled aria-disabled="true">
-          <span class="stub-dot"></span>
-          <span>Celine · Online</span>
+          <span class="stub-dot"></span><span>Celine · Online</span>
         </button>
         <button class="stub-btn" type="button" disabled aria-disabled="true">
           <span>⚙ НАСТРОЙКИ</span>
@@ -375,10 +252,8 @@
       </div>
 
       <div class="top-right">
-        <div>
-          <div class="date-main" id="dateMain">2026.12.29</div>
-          <div class="date-sub" id="dateSub">TUE · 16:27</div>
-        </div>
+        <div class="date-main" id="dateMain">2026.12.29</div>
+        <div class="date-sub" id="dateSub">TUE · 17:06</div>
       </div>
     </header>
 
@@ -470,18 +345,14 @@
 
     if ('getBattery' in navigator) {
       navigator.getBattery().then(bat => {
-        const render = () => {
-          batChip.textContent = `${Math.round(bat.level * 100)}%${bat.charging ? '⚡' : ''}`;
-        };
+        const render = () => { batChip.textContent = `${Math.round(bat.level * 100)}%${bat.charging ? '⚡' : ''}`; };
         render();
         bat.addEventListener('levelchange', render);
         bat.addEventListener('chargingchange', render);
       }).catch(() => {});
     }
 
-    function countWords(str) {
-      return str.trim().split(/\s+/).filter(Boolean).length;
-    }
+    const countWords = s => s.trim().split(/\s+/).filter(Boolean).length;
 
     function applyCardModeByWords(words) {
       const isLong = words >= LONG_WORD_THRESHOLD;
@@ -496,19 +367,12 @@
       document.body.classList.add('short-mode');
     });
 
-    // Wake Lock
-    let wakeLock = null;
-    let wakeHolders = 0;
-
+    let wakeLock = null, wakeHolders = 0;
     async function requestWakeLock() {
       wakeHolders += 1;
       if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || wakeLock) return;
-      try {
-        wakeLock = await navigator.wakeLock.request('screen');
-        wakeLock.addEventListener('release', () => { wakeLock = null; });
-      } catch (_) {}
+      try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch (_) {}
     }
-
     async function releaseWakeLock(force = false) {
       wakeHolders = force ? 0 : Math.max(0, wakeHolders - 1);
       if (wakeHolders > 0 || !wakeLock) return;
@@ -516,26 +380,15 @@
       wakeLock = null;
     }
 
-    // TTS-V6 + кэш + защита от повторного фолбэка при сбое следующих кусков
     function prepareSpeech(text) {
-      return text
-        .replace(/\[Диагностика TTS:[\s\S]*$/i, '')
-        .replace(/c\.e\.l\.i\.s\.?/gi, 'Селис')
-        .replace(/\bcelis\b/gi, 'Селис')
-        .replace(/[*_`#]/g, '')
-        .trim();
+      return text.replace(/\[Диагностика TTS:[\s\S]*$/i, '').replace(/c\.e\.l\.i\.s\.?/gi, 'Селис').replace(/\bcelis\b/gi, 'Селис').replace(/[*_`#]/g, '').trim();
     }
 
-    let speechEpoch = 0;
-    let isSpeaking = false;
-    let activeAudio = null;
-    let activeAudioUrl = null;
-    let activeTtsController = null;
+    let speechEpoch = 0, isSpeaking = false, activeAudio = null, activeAudioUrl = null, activeTtsController = null;
     const ttsCache = new Map();
 
     function stopSpeaking() {
-      speechEpoch += 1;
-      isSpeaking = false;
+      speechEpoch += 1; isSpeaking = false;
       if (activeTtsController) { try { activeTtsController.abort(); } catch (_) {} activeTtsController = null; }
       if (activeAudio) { try { activeAudio.pause(); activeAudio.src = ''; } catch (_) {} activeAudio = null; }
       if (activeAudioUrl) { try { URL.revokeObjectURL(activeAudioUrl); } catch (_) {} activeAudioUrl = null; }
@@ -544,13 +397,10 @@
 
     function splitChunks(text) {
       const parts = text.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [text];
-      const chunks = [];
-      let buf = '';
+      const chunks = []; let buf = '';
       for (const p of parts) {
-        const s = p.trim();
-        if (!s) continue;
-        if (!buf) buf = s;
-        else if ((buf + ' ' + s).length <= 180) buf += ' ' + s;
+        const s = p.trim(); if (!s) continue;
+        if (!buf) buf = s; else if ((buf + ' ' + s).length <= 180) buf += ' ' + s;
         else { chunks.push(buf); buf = s; }
       }
       if (buf) chunks.push(buf);
@@ -561,15 +411,11 @@
       const key = chunkText.toLowerCase();
       if (ttsCache.has(key)) return ttsCache.get(key);
       const res = await fetch(WORKER_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal,
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
         body: JSON.stringify({ action: 'tts', text: chunkText.slice(0, 750) })
       });
       const ct = res.headers.get('content-type') || '';
-      if (!res.ok || (!ct.includes('audio') && !ct.includes('octet-stream'))) {
-        throw new Error('TTS_HTTP_' + res.status);
-      }
+      if (!res.ok || (!ct.includes('audio') && !ct.includes('octet-stream'))) throw new Error('TTS_HTTP_' + res.status);
       const blob = await res.blob();
       if (!blob || blob.size < 256) throw new Error('TTS_EMPTY');
       ttsCache.set(key, blob);
@@ -579,20 +425,13 @@
     function playBlob(blob, epoch, onFirstStart) {
       return new Promise((resolve, reject) => {
         if (epoch !== speechEpoch) return resolve(false);
-        const url = URL.createObjectURL(blob);
-        activeAudioUrl = url;
-        const audio = new Audio(url);
-        activeAudio = audio;
+        const url = URL.createObjectURL(blob); activeAudioUrl = url;
+        const audio = new Audio(url); activeAudio = audio;
         const cleanup = () => {
           if (activeAudio === audio) activeAudio = null;
           if (activeAudioUrl === url) { try { URL.revokeObjectURL(url); } catch (_) {} activeAudioUrl = null; }
         };
-        audio.onplay = () => {
-          if (epoch === speechEpoch) {
-            isSpeaking = true;
-            if (onFirstStart) onFirstStart();
-          }
-        };
+        audio.onplay = () => { if (epoch === speechEpoch) { isSpeaking = true; if (onFirstStart) onFirstStart(); } };
         audio.onended = () => { cleanup(); resolve(true); };
         audio.onerror = () => { cleanup(); reject(new Error('AUDIO_PLAY')); };
         audio.play().catch(err => { cleanup(); reject(err); });
@@ -605,15 +444,10 @@
       stopSpeaking();
       const epoch = ++speechEpoch;
       const chunks = splitChunks(clean);
-      const controller = new AbortController();
-      activeTtsController = controller;
+      const controller = new AbortController(); activeTtsController = controller;
       const timer = setTimeout(() => { try { controller.abort(); } catch (_) {} }, TTS_TIMEOUT_MS);
-
       let revealed = false;
-      const revealOnce = () => {
-        if (!revealed && epoch === speechEpoch) { revealed = true; onReveal(); }
-      };
-
+      const revealOnce = () => { if (!revealed && epoch === speechEpoch) { revealed = true; onReveal(); } };
       try {
         let nextPromise = fetchTtsBlob(chunks[0], controller.signal);
         for (let i = 0; i < chunks.length; i++) {
@@ -626,66 +460,43 @@
         isSpeaking = false;
       } catch (_) {
         if (epoch !== speechEpoch) return;
-        if (!revealed && 'speechSynthesis' in window) {
-          revealOnce();
-          const u = new SpeechSynthesisUtterance(clean);
-          u.lang = 'ru-RU';
+        revealOnce();
+        if ('speechSynthesis' in window) {
+          const u = new SpeechSynthesisUtterance(clean); u.lang = 'ru-RU';
           u.onend = u.onerror = () => { isSpeaking = false; };
           try { window.speechSynthesis.speak(u); } catch (_) { isSpeaking = false; }
-        } else {
-          revealOnce();
-          isSpeaking = false;
-        }
+        } else isSpeaking = false;
       } finally {
         clearTimeout(timer);
         if (activeTtsController === controller) activeTtsController = null;
       }
     }
 
-    let requestEpoch = 0;
-    let activeController = null;
-
+    let requestEpoch = 0, activeController = null;
     async function handleCommand(raw) {
-      const text = raw.trim();
-      if (!text) return;
-
+      const text = raw.trim(); if (!text) return;
       stopSpeaking();
       if (activeController) { try { activeController.abort(); } catch (_) {} }
-
-      const controller = new AbortController();
-      activeController = controller;
+      const controller = new AbortController(); activeController = controller;
       const epoch = ++requestEpoch;
-
       await requestWakeLock();
       const timer = setTimeout(() => { try { controller.abort(); } catch (_) {} }, REQUEST_TIMEOUT_MS);
-
       document.body.classList.add('thinking');
       statusChip.textContent = 'C.E.L.I.S SYSTEM STATUS: PROCESSING';
       replyPanel.style.display = '';
       applyCardModeByWords(4);
       replyText.textContent = 'Секундочку...';
-
       try {
         const res = await fetch(WORKER_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
           body: JSON.stringify({ prompt: text, max_tokens: 900 })
         });
         const data = await res.json().catch(() => null);
         if (epoch !== requestEpoch) return;
-
-        const reply = (data && data.reply)
-          ? String(data.reply).trim()
-          : 'Пустой ответ от сервера.';
-
+        const reply = (data && data.reply) ? String(data.reply).trim() : 'Пустой ответ от сервера.';
         document.body.classList.remove('thinking');
         statusChip.textContent = 'C.E.L.I.S SYSTEM STATUS: ONLINE';
-
-        await speakSynced(reply, () => {
-          applyCardModeByWords(countWords(reply));
-          replyText.textContent = reply;
-        });
+        await speakSynced(reply, () => { applyCardModeByWords(countWords(reply)); replyText.textContent = reply; });
       } catch (_) {
         if (epoch !== requestEpoch) return;
         document.body.classList.remove('thinking');
@@ -699,68 +510,26 @@
       }
     }
 
-    sendBtn.addEventListener('click', () => {
-      handleCommand(promptInput.value);
-      promptInput.value = '';
-    });
-
-    promptInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        handleCommand(promptInput.value);
-        promptInput.value = '';
-      }
-    });
-
+    sendBtn.addEventListener('click', () => { handleCommand(promptInput.value); promptInput.value = ''; });
+    promptInput.addEventListener('keydown', e => { if (e.key === 'Enter') { handleCommand(promptInput.value); promptInput.value = ''; } });
     clearBtn.addEventListener('click', () => {
-      requestEpoch += 1;
-      stopSpeaking();
-      releaseWakeLock(true);
+      requestEpoch += 1; stopSpeaking(); releaseWakeLock(true);
       replyPanel.style.display = '';
-      document.body.classList.remove('long-mode');
-      document.body.classList.add('short-mode');
-      replyMeta.textContent = 'SHORT · READY';
-      replyText.textContent = 'Готова к работе. Чем могу помочь?';
-      promptInput.value = '';
+      document.body.classList.remove('long-mode'); document.body.classList.add('short-mode');
+      replyMeta.textContent = 'SHORT · READY'; replyText.textContent = 'Готова к работе. Чем могу помочь?'; promptInput.value = '';
     });
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    let recognition = null;
-    let isListening = false;
-
-    function startMic() {
-      if (!recognition || isListening) return;
-      requestWakeLock();
-      try { recognition.start(); } catch (_) {}
-    }
-
+    let recognition = null, isListening = false;
+    function startMic() { if (!recognition || isListening) return; requestWakeLock(); try { recognition.start(); } catch (_) {} }
     if (SpeechRecognition) {
-      recognition = new SpeechRecognition();
-      recognition.lang = 'ru-RU';
-      recognition.interimResults = false;
-      recognition.onstart = () => {
-        isListening = true;
-        micBtn.classList.add('active');
-        document.body.classList.add('listening');
-      };
-      recognition.onend = () => {
-        isListening = false;
-        micBtn.classList.remove('active');
-        document.body.classList.remove('listening');
-        releaseWakeLock();
-      };
-      recognition.onresult = (ev) => {
-        handleCommand(ev.results[0][0].transcript);
-      };
-      micBtn.addEventListener('click', () => {
-        stopSpeaking();
-        if (isListening) recognition.stop();
-        else startMic();
-      });
+      recognition = new SpeechRecognition(); recognition.lang = 'ru-RU'; recognition.interimResults = false;
+      recognition.onstart = () => { isListening = true; micBtn.classList.add('active'); document.body.classList.add('listening'); };
+      recognition.onend = () => { isListening = false; micBtn.classList.remove('active'); document.body.classList.remove('listening'); releaseWakeLock(); };
+      recognition.onresult = ev => handleCommand(ev.results[0][0].transcript);
+      micBtn.addEventListener('click', () => { stopSpeaking(); isListening ? recognition.stop() : startMic(); });
     }
-
-    if (new URLSearchParams(location.search).get('listen') === '1') {
-      setTimeout(startMic, 350);
-    }
+    if (new URLSearchParams(location.search).get('listen') === '1') setTimeout(startMic, 350);
   </script>
 </body>
 </html>
