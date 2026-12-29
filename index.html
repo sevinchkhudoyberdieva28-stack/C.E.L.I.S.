@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>C.E.L.I.S</title>
-  <link rel="manifest" href="manifest.json?v=12" />
+  <link rel="manifest" href="manifest.json?v=13" />
   <meta name="theme-color" content="#FFF7E6" />
   <style>
     :root {
@@ -765,7 +765,7 @@
       <!-- Низ HUD -->
       <div class="hud-bottom">
         <div class="chevrons-row" id="chevronsBottom"></div>
-        <div class="card-head" style="margin:0;"><span>CORE LINK // READY</span><span>BUILD: TTS-V12</span></div>
+        <div class="card-head" style="margin:0;"><span>CORE LINK // READY</span><span>BUILD: TTS-V13</span></div>
         <div class="triangle-badge"></div>
       </div>
     </div>
@@ -807,7 +807,7 @@
 
     const WORKER_URL = 'https://celis-brain.sevinch-khudoyberdieva28.workers.dev/';
     const REQUEST_TIMEOUT_MS = 26000;
-    const TTS_CHUNK_TIMEOUT_MS = 12000;
+    const TTS_CHUNK_TIMEOUT_MS = 8500;
     const LONG_WORD_THRESHOLD = 50;
 
     const hudGrid = document.getElementById('hudGrid');
@@ -1039,32 +1039,31 @@
       }
     }
 
-    // Более крупные куски уменьшают число запросов к Fish Audio на длинных ответах
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
     function splitSpeechChunks(text) {
       const clean = text.trim();
-      if (clean.length <= 130) return [clean];
+      if (clean.length <= 110) return [clean];
       const parts = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
       const chunks = [];
       let buf = '';
       for (const p of parts) {
         const s = p.trim();
         if (!s) continue;
-        if (chunks.length === 0 && s.length > 120) {
-          const cut = s.slice(0, 120);
+        if (chunks.length === 0 && s.length > 110) {
+          const cut = s.slice(0, 110);
           const sp = cut.lastIndexOf(' ');
-          chunks.push(sp > 50 ? cut.slice(0, sp) : cut);
-          buf = s.slice(sp > 50 ? sp + 1 : 120).trim();
+          chunks.push(sp > 40 ? cut.slice(0, sp) : cut);
+          buf = s.slice(sp > 40 ? sp + 1 : 110).trim();
           continue;
         }
         if (!buf) buf = s;
-        else if ((buf + ' ' + s).length <= 320) buf += ' ' + s;
+        else if ((buf + ' ' + s).length <= 210) buf += ' ' + s;
         else { chunks.push(buf); buf = s; }
       }
       if (buf) chunks.push(buf);
       return chunks.slice(0, 6);
     }
-
-    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
     async function fetchTtsBlob(chunkText, externalSignal) {
       const key = chunkText.toLowerCase();
@@ -1092,7 +1091,7 @@
           const contentType = res.headers.get('content-type') || '';
           if (!res.ok || !contentType.includes('audio')) {
             if ((res.status === 429 || res.status >= 500) && attempt === 0) {
-              await sleep(750);
+              await sleep(300);
               continue;
             }
             throw { kind: 'http', status: res.status };
@@ -1107,7 +1106,7 @@
         } catch (err) {
           if (externalSignal?.aborted) throw { kind: 'abort' };
           if (attempt === 0 && err?.name === 'AbortError') {
-            await sleep(450);
+            await sleep(200);
             continue;
           }
           throw err;
@@ -1158,14 +1157,20 @@
       let playedAnyChunk = false;
 
       try {
+        let nextPromise = fetchTtsBlob(chunks[0], controller.signal);
+
         for (let i = 0; i < chunks.length; i++) {
           if (epoch !== speechEpoch) return;
 
           let current = null;
           try {
-            current = await fetchTtsBlob(chunks[i], controller.signal);
+            current = await nextPromise;
           } catch (chunkErr) {
             if (epoch !== speechEpoch || chunkErr?.kind === 'abort') return;
+
+            if (i + 1 < chunks.length) {
+              nextPromise = fetchTtsBlob(chunks[i + 1], controller.signal);
+            }
 
             // Если голос уже начал звучать — не включаем системный голос поверх
             if (playedAnyChunk) {
@@ -1182,6 +1187,11 @@
           }
 
           if (epoch !== speechEpoch) return;
+
+          if (i + 1 < chunks.length) {
+            nextPromise = fetchTtsBlob(chunks[i + 1], controller.signal);
+          }
+
           setTtsBadge(`${current.modelTag} ${i + 1}/${chunks.length}`);
           await playBlob(current.blob, epoch);
           playedAnyChunk = true;
