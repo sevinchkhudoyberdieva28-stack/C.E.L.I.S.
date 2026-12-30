@@ -62,6 +62,14 @@ font-size: 11px; font-weight: 700; letter-spacing: 1.6px; color: var(--sage);
 background: rgba(255, 247, 230, 0.85); white-space: nowrap;
 }
 .top-right { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.gear-btn {
+width: 30px; height: 30px; border-radius: 8px;
+border: 1.3px solid rgba(180, 106, 114, 0.72);
+background: rgba(255, 247, 230, 0.9); color: var(--rose);
+font-size: 16px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center;
+flex-shrink: 0;
+}
+.gear-btn:hover { background: var(--sage-soft); }
 .mini-dots { display: grid; grid-template-columns: repeat(4, 9px); gap: 3px; }
 .mini-dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--rose); }
 .mini-dot.on { background: var(--sage); border-color: var(--sage); }
@@ -147,12 +155,48 @@ border-radius: 999px; padding: 5px 8px 5px 12px; box-shadow: 0 5px 18px rgba(180
 .btn.send { background: var(--sage); color: var(--bg); }
 .prompt-input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--ink); font-size: 14px; padding: 4px; }
 .prompt-input::placeholder { color: rgba(180, 106, 114, 0.72); }
+
+/* Панель истории чатов */
+.drawer-backdrop {
+position: fixed; inset: 0; z-index: 20; background: rgba(45, 58, 71, 0.28);
+display: none; justify-content: flex-end;
+}
+.drawer-backdrop.open { display: flex; }
+.drawer-panel {
+width: min(360px, 90vw); height: 100%;
+background: var(--bg); border-left: 1.8px solid rgba(180, 106, 114, 0.75);
+padding: 14px; display: flex; flex-direction: column; gap: 10px;
+box-shadow: -8px 0 24px rgba(45, 58, 71, 0.14);
+}
+.drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.drawer-title { font-size: 13px; font-weight: 800; letter-spacing: 1.2px; color: var(--rose); }
+.drawer-actions { display: flex; gap: 6px; }
+.chip-btn {
+border: 1.2px solid rgba(180, 106, 114, 0.65); border-radius: 999px;
+background: rgba(255, 247, 230, 0.95); color: var(--ink);
+font-size: 11px; font-weight: 700; padding: 5px 10px; cursor: pointer;
+}
+.chip-btn.primary { background: var(--sage); border-color: var(--sage); color: var(--bg); }
+.chat-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; padding-right: 2px; }
+.chat-item {
+border: 1.2px solid rgba(180, 106, 114, 0.45); border-radius: 10px;
+background: rgba(255, 247, 230, 0.85); padding: 8px 10px;
+display: flex; flex-direction: column; gap: 4px; cursor: pointer;
+}
+.chat-item.active { border-color: var(--sage); box-shadow: 0 0 0 1px var(--sage); }
+.chat-item-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.chat-topic { font-size: 12px; font-weight: 800; color: var(--rose); }
+.chat-del { border: none; background: transparent; color: rgba(45, 58, 71, 0.55); font-size: 13px; cursor: pointer; padding: 0 4px; }
+.chat-preview { font-size: 11px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drawer-foot { font-size: 10px; color: rgba(45, 58, 71, 0.72); display: flex; justify-content: space-between; }
+
 @media (max-width: 760px) {
 .hud-grid { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
 .col-stack.right { display: none; }
 .col-stack.left { flex-direction: row; }
 .pyramid-svg, .matrix-grid { display: none; }
 .reactor-wrap { width: 190px; height: 190px; }
+.status-pill { padding: 4px 8px; font-size: 9px; letter-spacing: 0.8px; }
 }
 </style>
 </head>
@@ -168,6 +212,7 @@ border-radius: 999px; padding: 5px 8px 5px 12px; box-shadow: 0 5px 18px rgba(180
 <div class="top-right">
 <div class="mini-dots" id="miniDots"></div>
 <div class="hp-wrap"><span>HP</span><div class="hp-box"><div class="hp-fill"></div></div></div>
+<button class="gear-btn" id="gearBtn" type="button" title="История чатов и настройки">⚙</button>
 </div>
 </div>
 
@@ -251,15 +296,32 @@ border-radius: 999px; padding: 5px 8px 5px 12px; box-shadow: 0 5px 18px rgba(180
 
 <div class="hud-bottom">
 <div class="chevrons-row" id="chevronsBottom"></div>
-<div class="card-head" style="margin:0;"><span>CORE LINK // READY</span><span>BUILD: TTS-V7-FIX</span></div>
+<div class="card-head" style="margin:0;"><span id="topicLabel">CORE LINK // READY</span><span>BUILD: KV-STEP1</span></div>
 <div class="triangle-badge"></div>
+</div>
+</div>
+</div>
+
+<div class="drawer-backdrop" id="drawerBackdrop">
+<div class="drawer-panel" role="dialog" aria-label="История чатов">
+<div class="drawer-head">
+<div class="drawer-title">ПАМЯТЬ И ЧАТЫ</div>
+<div class="drawer-actions">
+<button class="chip-btn primary" id="newChatBtn" type="button">Новый чат</button>
+<button class="chip-btn" id="closeDrawerBtn" type="button">Закрыть</button>
+</div>
+</div>
+<div class="chat-list" id="chatList"></div>
+<div class="drawer-foot">
+<span id="kvStatus">KV: SYNC...</span>
+<button class="chip-btn" id="syncKvBtn" type="button">Обновить</button>
 </div>
 </div>
 </div>
 
 <div class="dock">
 <div class="input-bar">
-<button class="btn" id="clearBtn" title="Очистить">+</button>
+<button class="btn" id="clearBtn" title="Новый чат">+</button>
 <input id="promptInput" class="prompt-input" type="text" placeholder="Спросить C.E.L.I.S..." autocomplete="off" />
 <button class="btn mic" id="micBtn" type="button" title="Голосовой ввод">
 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -293,13 +355,25 @@ const SHORT_TIMEOUT_MS = 12000;
 const LONG_TIMEOUT_MS = 28000;
 const TTS_CHUNK_TIMEOUT_MS = 15000;
 
+const LS_INDEX_KEY = 'celis_chats_index_v1';
+const LS_ACTIVE_KEY = 'celis_active_chat_v1';
+const LS_CHAT_PREFIX = 'celis_chat_v1_';
+
 const replyBubble = document.getElementById('replyBubble');
 const statusPill = document.getElementById('statusPill');
 const modeLabel = document.getElementById('modeLabel');
+const topicLabel = document.getElementById('topicLabel');
 const promptInput = document.getElementById('promptInput');
 const sendBtn = document.getElementById('sendBtn');
 const micBtn = document.getElementById('micBtn');
 const clearBtn = document.getElementById('clearBtn');
+const gearBtn = document.getElementById('gearBtn');
+const drawerBackdrop = document.getElementById('drawerBackdrop');
+const closeDrawerBtn = document.getElementById('closeDrawerBtn');
+const newChatBtn = document.getElementById('newChatBtn');
+const syncKvBtn = document.getElementById('syncKvBtn');
+const chatListEl = document.getElementById('chatList');
+const kvStatusEl = document.getElementById('kvStatus');
 
 function getAddress() {
 const r = Math.random();
@@ -312,7 +386,224 @@ function isLongPrompt(text) {
 return /эссе|сочинен|стать|доклад|реферат|рассказ|подробн|развернут|длинн|\b\d{2,4}\s*слов/i.test(text);
 }
 
-replyBubble.textContent = `Готова к работе, ${getAddress().text}.`;
+// Автоопределение темы для разделения веток
+function detectTopic(text) {
+const t = String(text || '').toLowerCase();
+if (/здоров|врач|боль|симптом|анализ|лекарств|давлен|сон|тревог|депресс|выгоран|соц|общест|бедност|неравенств|миграц|эколог/i.test(t)) {
+return 'Здоровье и общество';
+}
+if (/истор|войн|импер|эпох|древн|средневеков|революц|археолог|династ|хронолог/i.test(t)) {
+return 'История';
+}
+if (/код|js|python|worker|kv|api|html|css|баг|сервер|git|ии|модел/i.test(t)) {
+return 'Код и технологии';
+}
+if (/книг|фильм|музык|искусств|эссе|рассказ|стих|философ|психолог/i.test(t)) {
+return 'Культура и мысли';
+}
+return 'Общее';
+}
+
+function makeChatId() {
+return `c_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function readLocalIndex() {
+try {
+const raw = localStorage.getItem(LS_INDEX_KEY);
+const arr = raw ? JSON.parse(raw) : [];
+return Array.isArray(arr) ? arr : [];
+} catch (_) { return []; }
+}
+
+function writeLocalIndex(arr) {
+try { localStorage.setItem(LS_INDEX_KEY, JSON.stringify(arr.slice(0, 40))); } catch (_) {}
+}
+
+function readLocalChat(chatId) {
+try {
+const raw = localStorage.getItem(LS_CHAT_PREFIX + chatId);
+return raw ? JSON.parse(raw) : null;
+} catch (_) { return null; }
+}
+
+function writeLocalChat(chat) {
+if (!chat?.id) return;
+try { localStorage.setItem(LS_CHAT_PREFIX + chat.id, JSON.stringify(chat)); } catch (_) {}
+}
+
+let chatsIndex = readLocalIndex();
+let activeChatId = localStorage.getItem(LS_ACTIVE_KEY) || (chatsIndex[0]?.id || makeChatId());
+let activeChat = readLocalChat(activeChatId) || {
+id: activeChatId,
+topic: 'Общее',
+updatedAt: Date.now(),
+messages: [],
+};
+
+function persistLocalState() {
+localStorage.setItem(LS_ACTIVE_KEY, activeChat.id);
+writeLocalChat(activeChat);
+const preview = activeChat.messages.length
+? activeChat.messages[activeChat.messages.length - 1].content.slice(0, 90)
+: '';
+chatsIndex = [
+{ id: activeChat.id, topic: activeChat.topic || 'Общее', updatedAt: activeChat.updatedAt || Date.now(), preview },
+...chatsIndex.filter(c => c && c.id !== activeChat.id),
+].slice(0, 40);
+writeLocalIndex(chatsIndex);
+}
+
+function renderTopicHeader() {
+topicLabel.textContent = `TOPIC: ${(activeChat.topic || 'ОБЩЕЕ').toUpperCase()}`;
+}
+
+function renderChatList() {
+chatListEl.innerHTML = '';
+if (!chatsIndex.length) {
+const empty = document.createElement('div');
+empty.className = 'chat-preview';
+empty.textContent = 'Сохранённых чатов пока нет.';
+chatListEl.appendChild(empty);
+return;
+}
+
+chatsIndex.forEach(item => {
+const row = document.createElement('div');
+row.className = 'chat-item' + (item.id === activeChat.id ? ' active' : '');
+
+const top = document.createElement('div');
+top.className = 'chat-item-top';
+
+const title = document.createElement('div');
+title.className = 'chat-topic';
+title.textContent = item.topic || 'Общее';
+
+const del = document.createElement('button');
+del.className = 'chat-del';
+del.type = 'button';
+del.title = 'Удалить чат';
+del.textContent = '✕';
+del.addEventListener('click', async (ev) => {
+ev.stopPropagation();
+await deleteChat(item.id);
+});
+
+top.appendChild(title);
+top.appendChild(del);
+
+const prev = document.createElement('div');
+prev.className = 'chat-preview';
+prev.textContent = item.preview || 'Пустая ветка';
+
+row.appendChild(top);
+row.appendChild(prev);
+row.addEventListener('click', async () => {
+await switchChat(item.id);
+closeDrawer();
+});
+chatListEl.appendChild(row);
+});
+}
+
+async function kvRequest(payload) {
+const res = await fetch(WORKER_URL, {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify(payload),
+});
+if (!res.ok) throw new Error('HTTP ' + res.status);
+return res.json();
+}
+
+async function syncChatsFromKv() {
+try {
+const data = await kvRequest({ action: 'chats', op: 'list' });
+if (Array.isArray(data?.chats) && data.chats.length) {
+chatsIndex = data.chats;
+writeLocalIndex(chatsIndex);
+}
+kvStatusEl.textContent = data?.kvConnected ? 'KV: ONLINE' : 'KV: LOCAL';
+renderChatList();
+} catch (_) {
+kvStatusEl.textContent = 'KV: CACHE';
+renderChatList();
+}
+}
+
+async function switchChat(chatId) {
+const local = readLocalChat(chatId);
+activeChatId = chatId;
+localStorage.setItem(LS_ACTIVE_KEY, chatId);
+activeChat = local || { id: chatId, topic: 'Общее', updatedAt: Date.now(), messages: [] };
+
+try {
+const data = await kvRequest({ action: 'chats', op: 'get', chat_id: chatId });
+if (data?.chat && Array.isArray(data.chat.messages)) {
+activeChat = data.chat;
+writeLocalChat(activeChat);
+}
+} catch (_) {}
+
+renderTopicHeader();
+renderChatList();
+const lastAssistant = [...activeChat.messages].reverse().find(m => m.role === 'assistant');
+replyBubble.textContent = lastAssistant
+? lastAssistant.content
+: `Готова к работе, ${getAddress().text}.`;
+}
+
+async function createNewChat(topic = 'Новый чат') {
+const id = makeChatId();
+activeChatId = id;
+activeChat = { id, topic, updatedAt: Date.now(), messages: [] };
+persistLocalState();
+renderTopicHeader();
+renderChatList();
+replyBubble.textContent = `Новый чат открыт (${topic}), ${getAddress().text}.`;
+try {
+const data = await kvRequest({ action: 'chats', op: 'create', topic });
+if (data?.chat?.id) {
+activeChatId = data.chat.id;
+activeChat = { ...data.chat, messages: [] };
+persistLocalState();
+}
+if (Array.isArray(data?.chats)) {
+chatsIndex = data.chats;
+writeLocalIndex(chatsIndex);
+}
+renderChatList();
+} catch (_) {}
+}
+
+async function deleteChat(chatId) {
+chatsIndex = chatsIndex.filter(c => c.id !== chatId);
+writeLocalIndex(chatsIndex);
+try { localStorage.removeItem(LS_CHAT_PREFIX + chatId); } catch (_) {}
+try { await kvRequest({ action: 'chats', op: 'delete', chat_id: chatId }); } catch (_) {}
+
+if (activeChat.id === chatId) {
+if (chatsIndex.length) await switchChat(chatsIndex[0].id);
+else await createNewChat('Общее');
+} else {
+renderChatList();
+}
+}
+
+function openDrawer() { drawerBackdrop.classList.add('open'); syncChatsFromKv(); }
+function closeDrawer() { drawerBackdrop.classList.remove('open'); }
+
+gearBtn.addEventListener('click', openDrawer);
+closeDrawerBtn.addEventListener('click', closeDrawer);
+drawerBackdrop.addEventListener('click', (e) => { if (e.target === drawerBackdrop) closeDrawer(); });
+newChatBtn.addEventListener('click', async () => { await createNewChat('Новый чат'); closeDrawer(); });
+syncKvBtn.addEventListener('click', syncChatsFromKv);
+
+renderTopicHeader();
+renderChatList();
+const initAssistant = [...activeChat.messages].reverse().find(m => m.role === 'assistant');
+replyBubble.textContent = initAssistant ? initAssistant.content : `Готова к работе, ${getAddress().text}.`;
+syncChatsFromKv();
 
 let wakeLock = null;
 let wakeHolders = 0;
@@ -401,6 +692,7 @@ pctC.textContent = (82 + Math.floor(Math.random() * 15)) + '%';
 function prepareSpeech(text) {
 return text
 .replace(/\[Диагностика TTS:[\s\S]*$/i, '')
+.replace(/\bmiss\b/gi, 'мисс')
 .replace(/c\.e\.l\.i\.s\.?/gi, 'Селис')
 .replace(/\bcelis\b/gi, 'Селис')
 .replace(/сэлис/gi, 'Селис')
@@ -590,6 +882,19 @@ if (!text) return;
 stopSpeaking();
 abortPendingRequest(false);
 
+// Авторазделение по темам при резком прыжке
+const detectedTopic = detectTopic(text);
+if (
+activeChat.messages.length > 0 &&
+detectedTopic !== 'Общее' &&
+activeChat.topic !== 'Общее' &&
+activeChat.topic !== detectedTopic
+) {
+await createNewChat(detectedTopic);
+} else if (activeChat.topic === 'Общее' && detectedTopic !== 'Общее') {
+activeChat.topic = detectedTopic;
+}
+
 const controller = new AbortController();
 activeController = controller;
 const epoch = ++requestEpoch;
@@ -607,12 +912,21 @@ statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: PROCESSING';
 modeLabel.textContent = longMode ? 'LONG GEN' : 'THINKING';
 replyBubble.textContent = `Секундочку, ${addr.text}...`;
 
+const historySnapshot = activeChat.messages.slice(-12).map(m => ({ role: m.role, content: m.content }));
+
 try {
 const res = await fetch(WORKER_URL, {
 method: 'POST',
 headers: { 'Content-Type': 'application/json' },
 signal: controller.signal,
-body: JSON.stringify({ prompt: text, address: addr.text })
+body: JSON.stringify({
+action: 'chat',
+prompt: text,
+address: addr.text,
+chat_id: activeChat.id,
+topic: activeChat.topic || detectedTopic,
+history: historySnapshot,
+})
 });
 const rawBody = await res.text();
 if (epoch !== requestEpoch) return;
@@ -623,6 +937,22 @@ try { data = JSON.parse(rawBody); } catch (_) {}
 const reply = (data && data.reply)
 ? String(data.reply).trim()
 : (rawBody ? `Ответ сервера (${res.status}): ${rawBody.slice(0, 140)}` : `Не удалось получить ответ, ${addr.text}.`);
+
+activeChat.id = data?.chat_id || activeChat.id;
+activeChat.topic = data?.topic || activeChat.topic || detectedTopic;
+activeChat.updatedAt = Date.now();
+activeChat.messages = [
+...activeChat.messages,
+{ role: 'user', content: text, ts: Date.now() },
+{ role: 'assistant', content: reply, ts: Date.now() + 1 },
+].slice(-40);
+if (Array.isArray(data?.chats) && data.chats.length) {
+chatsIndex = data.chats;
+writeLocalIndex(chatsIndex);
+}
+persistLocalState();
+renderTopicHeader();
+renderChatList();
 
 document.body.classList.remove('thinking');
 statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: ONLINE';
@@ -652,10 +982,10 @@ releaseWakeLock();
 
 sendBtn.addEventListener('click', () => { handleCommand(promptInput.value); promptInput.value = ''; });
 promptInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { handleCommand(promptInput.value); promptInput.value = ''; } });
-clearBtn.addEventListener('click', () => {
+clearBtn.addEventListener('click', async () => {
 requestEpoch += 1; stopSpeaking(); abortPendingRequest(true); releaseWakeLock(true);
 promptInput.value = '';
-replyBubble.textContent = `Готова к работе, ${getAddress().text}.`;
+await createNewChat('Новый чат');
 });
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
