@@ -291,7 +291,7 @@ await Promise.all(keys.map(k => caches.delete(k)));
 const WORKER_URL = 'https://celis-brain.sevinch-khudoyberdieva28.workers.dev/';
 const SHORT_TIMEOUT_MS = 12000;
 const LONG_TIMEOUT_MS = 28000;
-const TTS_TIMEOUT_MS = 18000;
+const TTS_CHUNK_TIMEOUT_MS = 12000;
 
 const replyBubble = document.getElementById('replyBubble');
 const statusPill = document.getElementById('statusPill');
@@ -410,22 +410,6 @@ return text
 .trim();
 }
 
-let voicesCache = [];
-function loadVoices() {
-if (!('speechSynthesis' in window)) return;
-voicesCache = window.speechSynthesis.getVoices();
-}
-loadVoices();
-if ('speechSynthesis' in window && 'onvoiceschanged' in window.speechSynthesis) {
-window.speechSynthesis.onvoiceschanged = loadVoices;
-}
-
-function pickRussianVoice() {
-const voices = voicesCache.length ? voicesCache : window.speechSynthesis.getVoices();
-const ruVoices = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith('ru'));
-return ruVoices.find(v => /google|elena|irina|milena|svetlana|female/i.test(v.name)) || ruVoices[0] || null;
-}
-
 let speechEpoch = 0;
 let isSpeaking = false;
 let activeAudio = null;
@@ -471,15 +455,20 @@ if (buf) chunks.push(buf);
 return chunks.slice(0, 4);
 }
 
-async function fetchTtsBlob(chunkText, signal) {
+async function fetchTtsBlobWithTimeout(chunkText, timeoutMs = TTS_CHUNK_TIMEOUT_MS) {
 const key = chunkText.toLowerCase();
 if (ttsCache.has(key)) return { blob: ttsCache.get(key), modelTag: 'CACHE' };
 
+const controller = new AbortController();
+activeTtsController = controller;
+const timer = setTimeout(() => { try { controller.abort(); } catch (_) {} }, timeoutMs);
+
+try {
 const res = await fetch(WORKER_URL, {
 method: 'POST',
 headers: { 'Content-Type': 'application/json' },
-signal,
-body: JSON.stringify({ action: 'tts', text: chunkText.slice(0, 650) })
+signal: controller.signal,
+body: JSON.stringify({ action: 'tts', text: chunkText.slice(0, 850) })
 });
 
 const contentType = res.headers.get('content-type') || '';
@@ -490,6 +479,10 @@ const blob = await res.blob();
 if (!blob || blob.size < 256) throw { kind: 'empty' };
 cacheTtsBlob(key, blob);
 return { blob, modelTag: (res.headers.get('x-tts-model') || 'fish').toUpperCase() };
+} finally {
+clearTimeout(timer);
+if (activeTtsController === controller) activeTtsController = null;
+}
 }
 
 function playBlob(blob, epoch, onFirstStart) {
@@ -510,24 +503,6 @@ audio.play().catch(err => { cleanup(); reject(err); });
 });
 }
 
-function speakFallback(cleanText, epoch, reasonLabel, onFirstStart) {
-modeLabel.textContent = reasonLabel;
-if (onFirstStart) onFirstStart();
-if (!('speechSynthesis' in window)) { isSpeaking = false; releaseSpeechWake(); return; }
-try { window.speechSynthesis.cancel(); } catch (_) {}
-const u = new SpeechSynthesisUtterance(cleanText.slice(0, 900));
-u.lang = 'ru-RU';
-u.pitch = 1.12;
-u.rate = 1.03;
-const voice = pickRussianVoice();
-if (voice) u.voice = voice;
-u.onstart = () => { if (epoch === speechEpoch) isSpeaking = true; };
-u.onend = u.onerror = () => {
-if (epoch === speechEpoch) { isSpeaking = false; releaseSpeechWake(); modeLabel.textContent = 'AI ACTIVE'; }
-};
-try { window.speechSynthesis.speak(u); } catch (_) { isSpeaking = false; releaseSpeechWake(); }
-}
-
 async function speakSynced(replyText, onRevealText) {
 const cleanText = prepareSpeech(replyText);
 if (!cleanText) { onRevealText(); return; }
@@ -538,39 +513,47 @@ activeWakeHeldBySpeech = true;
 await requestWakeLock();
 
 const chunks = splitSpeechChunks(cleanText);
-const controller = new AbortController();
-activeTtsController = controller;
-const timer = setTimeout(() => { try { controller.abort(); } catch (_) {} }, TTS_TIMEOUT_MS);
-
 modeLabel.textContent = 'TTS: SYNC...';
 let revealed = false;
 const revealOnce = () => { if (!revealed && epoch === speechEpoch) { revealed = true; onRevealText(); } };
 
 try {
-let nextPromise = fetchTtsBlob(chunks[0], controller.signal);
+let nextPromise = fetchTtsBlobWithTimeout(chunks[0], TTS_CHUNK_TIMEOUT_MS);
 for (let i = 0; i < chunks.length; i++) {
-const current = await nextPromise;
 if (epoch !== speechEpoch) return;
-if (i + 1 < chunks.length) nextPromise = fetchTtsBlob(chunks[i + 1], controller.signal);
+
+let current = null;
+try {
+current = await nextPromise;
+} catch (_) {
+if (epoch !== speechEpoch) return;
+try {
+current = await fetchTtsBlobWithTimeout(chunks[i], TTS_CHUNK_TIMEOUT_MS);
+} catch (_) {
+if (i === 0) revealOnce();
+if (i + 1 < chunks.length) {
+nextPromise = fetchTtsBlobWithTimeout(chunks[i + 1], TTS_CHUNK_TIMEOUT_MS);
+}
+continue;
+}
+}
+
+if (epoch !== speechEpoch) return;
+if (i + 1 < chunks.length) {
+nextPromise = fetchTtsBlobWithTimeout(chunks[i + 1], TTS_CHUNK_TIMEOUT_MS);
+}
+
 modeLabel.textContent = `TTS:${current.modelTag}`;
 await playBlob(current.blob, epoch, i === 0 ? revealOnce : null);
 if (epoch !== speechEpoch) return;
 }
-clearTimeout(timer);
+revealOnce();
+} finally {
+if (epoch === speechEpoch) {
 isSpeaking = false;
 releaseSpeechWake();
 modeLabel.textContent = 'AI ACTIVE';
-} catch (err) {
-clearTimeout(timer);
-if (epoch !== speechEpoch) return;
-let reason = 'TTS: FB NET';
-if (err?.kind === 'http') reason = `TTS: FB ${err.status}`;
-else if (err?.kind === 'empty') reason = 'TTS: FB EMPTY';
-else if (err?.kind === 'audio') reason = 'TTS: AUDIO ERR';
-else if (err?.name === 'NotAllowedError') reason = 'TTS: AUTOPLAY';
-speakFallback(cleanText, epoch, reason, revealOnce);
-} finally {
-if (activeTtsController === controller) activeTtsController = null;
+}
 }
 }
 
