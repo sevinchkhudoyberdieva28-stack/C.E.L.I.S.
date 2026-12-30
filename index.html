@@ -156,7 +156,7 @@ border-radius: 999px; padding: 5px 8px 5px 12px; box-shadow: 0 5px 18px rgba(180
 .prompt-input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--ink); font-size: 14px; padding: 4px; }
 .prompt-input::placeholder { color: rgba(180, 106, 114, 0.72); }
 
-/* Панель истории чатов */
+/* Панель истории чатов и настроек */
 .drawer-backdrop {
 position: fixed; inset: 0; z-index: 20; background: rgba(45, 58, 71, 0.28);
 display: none; justify-content: flex-end;
@@ -171,12 +171,19 @@ box-shadow: -8px 0 24px rgba(45, 58, 71, 0.14);
 .drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .drawer-title { font-size: 13px; font-weight: 800; letter-spacing: 1.2px; color: var(--rose); }
 .drawer-actions { display: flex; gap: 6px; }
+.settings-row {
+display: flex; align-items: center; justify-content: space-between; gap: 10px;
+border: 1.2px solid rgba(180, 106, 114, 0.45); border-radius: 10px;
+background: rgba(255, 247, 230, 0.88); padding: 8px 10px;
+font-size: 12px; font-weight: 700; color: var(--ink);
+}
 .chip-btn {
 border: 1.2px solid rgba(180, 106, 114, 0.65); border-radius: 999px;
 background: rgba(255, 247, 230, 0.95); color: var(--ink);
 font-size: 11px; font-weight: 700; padding: 5px 10px; cursor: pointer;
 }
 .chip-btn.primary { background: var(--sage); border-color: var(--sage); color: var(--bg); }
+.chip-btn.toggle-on { background: var(--sage); border-color: var(--sage); color: var(--bg); }
 .chat-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; padding-right: 2px; }
 .chat-item {
 border: 1.2px solid rgba(180, 106, 114, 0.45); border-radius: 10px;
@@ -188,7 +195,7 @@ display: flex; flex-direction: column; gap: 4px; cursor: pointer;
 .chat-topic { font-size: 12px; font-weight: 800; color: var(--rose); }
 .chat-del { border: none; background: transparent; color: rgba(45, 58, 71, 0.55); font-size: 13px; cursor: pointer; padding: 0 4px; }
 .chat-preview { font-size: 11px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.drawer-foot { font-size: 10px; color: rgba(45, 58, 71, 0.72); display: flex; justify-content: space-between; }
+.drawer-foot { font-size: 10px; color: rgba(45, 58, 71, 0.72); display: flex; justify-content: space-between; align-items: center; }
 
 @media (max-width: 760px) {
 .hud-grid { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
@@ -296,20 +303,24 @@ display: flex; flex-direction: column; gap: 4px; cursor: pointer;
 
 <div class="hud-bottom">
 <div class="chevrons-row" id="chevronsBottom"></div>
-<div class="card-head" style="margin:0;"><span id="topicLabel">CORE LINK // READY</span><span>BUILD: KV-STEP1</span></div>
+<div class="card-head" style="margin:0;"><span id="topicLabel">CORE LINK // READY</span><span>BUILD: TRIGGERS-V1</span></div>
 <div class="triangle-badge"></div>
 </div>
 </div>
 </div>
 
 <div class="drawer-backdrop" id="drawerBackdrop">
-<div class="drawer-panel" role="dialog" aria-label="История чатов">
+<div class="drawer-panel" role="dialog" aria-label="История чатов и настройки">
 <div class="drawer-head">
 <div class="drawer-title">ПАМЯТЬ И ЧАТЫ</div>
 <div class="drawer-actions">
 <button class="chip-btn primary" id="newChatBtn" type="button">Новый чат</button>
 <button class="chip-btn" id="closeDrawerBtn" type="button">Закрыть</button>
 </div>
+</div>
+<div class="settings-row">
+<span>Авто-триггеры нового чата</span>
+<button class="chip-btn toggle-on" id="triggerToggleBtn" type="button">ВКЛ</button>
 </div>
 <div class="chat-list" id="chatList"></div>
 <div class="drawer-foot">
@@ -358,6 +369,7 @@ const TTS_CHUNK_TIMEOUT_MS = 15000;
 const LS_INDEX_KEY = 'celis_chats_index_v1';
 const LS_ACTIVE_KEY = 'celis_active_chat_v1';
 const LS_CHAT_PREFIX = 'celis_chat_v1_';
+const LS_TRIGGERS_KEY = 'celis_triggers_enabled_v1';
 
 const replyBubble = document.getElementById('replyBubble');
 const statusPill = document.getElementById('statusPill');
@@ -371,6 +383,7 @@ const gearBtn = document.getElementById('gearBtn');
 const drawerBackdrop = document.getElementById('drawerBackdrop');
 const closeDrawerBtn = document.getElementById('closeDrawerBtn');
 const newChatBtn = document.getElementById('newChatBtn');
+const triggerToggleBtn = document.getElementById('triggerToggleBtn');
 const syncKvBtn = document.getElementById('syncKvBtn');
 const chatListEl = document.getElementById('chatList');
 const kvStatusEl = document.getElementById('kvStatus');
@@ -386,7 +399,21 @@ function isLongPrompt(text) {
 return /эссе|сочинен|стать|доклад|реферат|рассказ|подробн|развернут|длинн|\b\d{2,4}\s*слов/i.test(text);
 }
 
-// Автоопределение темы для разделения веток
+// Настройка тумблера авто-триггеров
+let triggersEnabled = localStorage.getItem(LS_TRIGGERS_KEY) !== '0';
+function renderTriggerToggle() {
+triggerToggleBtn.textContent = triggersEnabled ? 'ВКЛ' : 'ВЫКЛ';
+triggerToggleBtn.classList.toggle('toggle-on', triggersEnabled);
+}
+renderTriggerToggle();
+
+triggerToggleBtn.addEventListener('click', () => {
+triggersEnabled = !triggersEnabled;
+localStorage.setItem(LS_TRIGGERS_KEY, triggersEnabled ? '1' : '0');
+renderTriggerToggle();
+});
+
+// Определение темы по хвосту вопроса
 function detectTopic(text) {
 const t = String(text || '').toLowerCase();
 if (/здоров|врач|боль|симптом|анализ|лекарств|давлен|сон|тревог|депресс|выгоран|соц|общест|бедност|неравенств|миграц|эколог/i.test(t)) {
@@ -401,7 +428,38 @@ return 'Код и технологии';
 if (/книг|фильм|музык|искусств|эссе|рассказ|стих|философ|психолог/i.test(t)) {
 return 'Культура и мысли';
 }
-return 'Общее';
+return 'Новый чат';
+}
+
+// Триггеры нового чата: чистая смена или цепочка триггеров + вопрос на одном дыхании
+const TRIGGER_PATTERNS = [
+/^(?:давай\s+)?(?:начн[ёе]м|откроем|создадим)\s+новый\s+чат/i,
+/^(?:давай\s+)?(?:поменяем|смен(?:и|им)|меняем)\s+тему/i,
+/^(?:давай\s+)?не\s+будем\s+(?:больше\s+)?говорить\s+об\s+этом/i,
+/^(?:давай\s+)?закроем\s+тему/i,
+/^новый\s+чат/i,
+];
+
+function parseNewChatTrigger(rawText) {
+let rest = String(rawText || '').trim();
+let matched = false;
+
+while (rest) {
+let stepMatched = false;
+for (const re of TRIGGER_PATTERNS) {
+const m = rest.match(re);
+if (m) {
+matched = true;
+stepMatched = true;
+rest = rest.slice(m[0].length).replace(/^[\s,.;:!?—–-]+/, '').trim();
+break;
+}
+}
+if (!stepMatched) break;
+}
+
+if (!matched) return null;
+return { hasTail: rest.length > 0, tailPrompt: rest };
 }
 
 function makeChatId() {
@@ -553,14 +611,16 @@ replyBubble.textContent = lastAssistant
 : `Готова к работе, ${getAddress().text}.`;
 }
 
-async function createNewChat(topic = 'Новый чат') {
+async function createNewChat(topic = 'Новый чат', { silentUi = false } = {}) {
 const id = makeChatId();
 activeChatId = id;
 activeChat = { id, topic, updatedAt: Date.now(), messages: [] };
 persistLocalState();
 renderTopicHeader();
 renderChatList();
-replyBubble.textContent = `Новый чат открыт (${topic}), ${getAddress().text}.`;
+if (!silentUi) {
+replyBubble.textContent = `Открыла новый чат, ${getAddress().text}.`;
+}
 try {
 const data = await kvRequest({ action: 'chats', op: 'create', topic });
 if (data?.chat?.id) {
@@ -696,7 +756,7 @@ return text
 .replace(/c\.e\.l\.i\.s\.?/gi, 'Селис')
 .replace(/\bcelis\b/gi, 'Селис')
 .replace(/сэлис/gi, 'Селис')
-.replace(/севинч/gi, 'Севи́нч')
+.replace(/севинч|сивинч/gi, 'Севи́нч')
 .replace(/[*_#]/g, '')
 .replace(/\s+/g, ' ')
 .trim();
@@ -882,24 +942,35 @@ if (!text) return;
 stopSpeaking();
 abortPendingRequest(false);
 
-// Авторазделение по темам при резком прыжке
-const detectedTopic = detectTopic(text);
-if (
-activeChat.messages.length > 0 &&
-detectedTopic !== 'Общее' &&
-activeChat.topic !== 'Общее' &&
-activeChat.topic !== detectedTopic
-) {
-await createNewChat(detectedTopic);
-} else if (activeChat.topic === 'Общее' && detectedTopic !== 'Общее') {
-activeChat.topic = detectedTopic;
+const addr = getAddress();
+let promptToSend = text;
+let topicForChat = activeChat.topic || 'Общее';
+let announceNewChat = false;
+
+if (triggersEnabled) {
+const trig = parseNewChatTrigger(text);
+if (trig) {
+const nextTopic = trig.hasTail ? detectTopic(trig.tailPrompt) : 'Новый чат';
+await createNewChat(nextTopic, { silentUi: true });
+topicForChat = nextTopic;
+announceNewChat = true;
+
+if (!trig.hasTail) {
+const notice = `Открыла новый чат, ${addr.text}.`;
+await speakSynced(notice, () => {
+replyBubble.textContent = notice;
+replyBubble.scrollTop = 0;
+});
+return;
+}
+promptToSend = trig.tailPrompt;
+}
 }
 
 const controller = new AbortController();
 activeController = controller;
 const epoch = ++requestEpoch;
-const addr = getAddress();
-const longMode = isLongPrompt(text);
+const longMode = isLongPrompt(promptToSend);
 const timeoutMs = longMode ? LONG_TIMEOUT_MS : SHORT_TIMEOUT_MS;
 
 await requestWakeLock();
@@ -910,7 +981,9 @@ activeTimeoutId = setTimeout(() => { timedOut = true; try { controller.abort(); 
 document.body.classList.add('thinking');
 statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: PROCESSING';
 modeLabel.textContent = longMode ? 'LONG GEN' : 'THINKING';
-replyBubble.textContent = `Секундочку, ${addr.text}...`;
+replyBubble.textContent = announceNewChat
+? `Открыла новый чат, ${addr.text}. Секундочку...`
+: `Секундочку, ${addr.text}...`;
 
 const historySnapshot = activeChat.messages.slice(-12).map(m => ({ role: m.role, content: m.content }));
 
@@ -921,10 +994,10 @@ headers: { 'Content-Type': 'application/json' },
 signal: controller.signal,
 body: JSON.stringify({
 action: 'chat',
-prompt: text,
+prompt: promptToSend,
 address: addr.text,
 chat_id: activeChat.id,
-topic: activeChat.topic || detectedTopic,
+topic: topicForChat,
 history: historySnapshot,
 })
 });
@@ -934,16 +1007,20 @@ if (epoch !== requestEpoch) return;
 let data = null;
 try { data = JSON.parse(rawBody); } catch (_) {}
 
-const reply = (data && data.reply)
+const rawReply = (data && data.reply)
 ? String(data.reply).trim()
 : (rawBody ? `Ответ сервера (${res.status}): ${rawBody.slice(0, 140)}` : `Не удалось получить ответ, ${addr.text}.`);
 
+const reply = announceNewChat
+? `Открыла новый чат, ${addr.text}. ${rawReply}`
+: rawReply;
+
 activeChat.id = data?.chat_id || activeChat.id;
-activeChat.topic = data?.topic || activeChat.topic || detectedTopic;
+activeChat.topic = data?.topic || activeChat.topic || topicForChat;
 activeChat.updatedAt = Date.now();
 activeChat.messages = [
 ...activeChat.messages,
-{ role: 'user', content: text, ts: Date.now() },
+{ role: 'user', content: promptToSend, ts: Date.now() },
 { role: 'assistant', content: reply, ts: Date.now() + 1 },
 ].slice(-40);
 if (Array.isArray(data?.chats) && data.chats.length) {
@@ -956,7 +1033,9 @@ renderChatList();
 
 document.body.classList.remove('thinking');
 statusPill.textContent = 'C.E.L.I.S SYSTEM STATUS: ONLINE';
-replyBubble.textContent = `Секундочку, ${addr.text}...`;
+replyBubble.textContent = announceNewChat
+? `Открыла новый чат, ${addr.text}.`
+: `Секундочку, ${addr.text}...`;
 
 await speakSynced(reply, () => {
 replyBubble.textContent = reply;
