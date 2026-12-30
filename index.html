@@ -291,7 +291,7 @@ await Promise.all(keys.map(k => caches.delete(k)));
 const WORKER_URL = 'https://celis-brain.sevinch-khudoyberdieva28.workers.dev/';
 const SHORT_TIMEOUT_MS = 12000;
 const LONG_TIMEOUT_MS = 28000;
-const TTS_CHUNK_TIMEOUT_MS = 12000;
+const TTS_CHUNK_TIMEOUT_MS = 15000;
 
 const replyBubble = document.getElementById('replyBubble');
 const statusPill = document.getElementById('statusPill');
@@ -438,21 +438,30 @@ ttsCache.set(key, blob);
 if (ttsCache.size > 24) ttsCache.delete(ttsCache.keys().next().value);
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 function splitSpeechChunks(text) {
 const clean = text.trim();
-if (clean.length <= 220) return [clean];
+if (clean.length <= 240) return [clean];
 const parts = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
 const chunks = [];
 let buf = '';
 for (const p of parts) {
 const s = p.trim();
 if (!s) continue;
+if (s.length > 320) {
+if (buf) { chunks.push(buf); buf = ''; }
+for (let i = 0; i < s.length; i += 280) {
+chunks.push(s.slice(i, i + 280).trim());
+}
+continue;
+}
 if (!buf) buf = s;
-else if ((buf + ' ' + s).length <= 260) buf += ' ' + s;
+else if ((buf + ' ' + s).length <= 280) buf += ' ' + s;
 else { chunks.push(buf); buf = s; }
 }
 if (buf) chunks.push(buf);
-return chunks.slice(0, 4);
+return chunks.slice(0, 24);
 }
 
 async function fetchTtsBlobWithTimeout(chunkText, timeoutMs = TTS_CHUNK_TIMEOUT_MS) {
@@ -525,7 +534,10 @@ if (epoch !== speechEpoch) return;
 let current = null;
 try {
 current = await nextPromise;
-} catch (_) {
+} catch (err) {
+if (epoch !== speechEpoch) return;
+const backoff = err?.status === 429 ? 1400 : 500;
+await sleep(backoff);
 if (epoch !== speechEpoch) return;
 try {
 current = await fetchTtsBlobWithTimeout(chunks[i], TTS_CHUNK_TIMEOUT_MS);
@@ -543,7 +555,7 @@ if (i + 1 < chunks.length) {
 nextPromise = fetchTtsBlobWithTimeout(chunks[i + 1], TTS_CHUNK_TIMEOUT_MS);
 }
 
-modeLabel.textContent = `TTS:${current.modelTag}`;
+modeLabel.textContent = `TTS:${current.modelTag} ${i + 1}/${chunks.length}`;
 await playBlob(current.blob, epoch, i === 0 ? revealOnce : null);
 if (epoch !== speechEpoch) return;
 }
